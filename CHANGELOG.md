@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.40] - 2026-12-01
+
+### Changed
+
+- CI no longer carries the unused jupyter-releaser `prep-release.yml` and `publish-release.yml` workflows, which required Actions variables and secrets the repository never held and lacked the template's Checkout step
+
+### Fixed
+
+- The unused catch binding in `src/request.ts` is gone, clearing the last `lint:check` warning
+
 ## [1.0.39] - 2026-12-01
 
 ### Added
