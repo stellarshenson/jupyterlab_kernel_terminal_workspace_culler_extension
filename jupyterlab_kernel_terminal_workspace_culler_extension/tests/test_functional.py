@@ -8,6 +8,7 @@ idling.
 
 import asyncio
 import json
+import logging
 import os
 import signal
 import time
@@ -167,6 +168,51 @@ async def test_maximum_idle_ends_open_referenced_terminal(
     assert young_name in terminal_manager.terminals
     old_ws.close()
     young_ws.close()
+
+
+async def test_culled_terminal_names_process_and_cwd(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """ACC-TERM-43: the cull message names the foreground process and its cwd.
+
+    The named process is the pty's foreground process group leader, so a
+    command started from the shell is named rather than the shell itself.
+    """
+    terminal_manager = _terminal_manager(jp_serverapp)
+    name, term = await _new_terminal(jp_fetch, terminal_manager)
+
+    # exec replaces the shell in place: the pty's foreground process group
+    # leader is then the command, with the cwd the shell had changed to
+    term.ptyproc.write("cd /tmp && exec sleep 600\n")
+
+    def foreground_is_sleep():
+        try:
+            with open(f"/proc/{term.ptyproc.pid}/comm") as comm:
+                return comm.read().strip() == "sleep"
+        except OSError:
+            return False
+
+    await _wait_for(foreground_is_sleep)
+    await _idle(term, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    jp_serverapp.log.addHandler(handler)
+    try:
+        await _culler()._cull_idle_resources()
+    finally:
+        jp_serverapp.log.removeHandler(handler)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
+        (name, "sleep", "/tmp")
+    ]
+    assert any(
+        f"[Culler] CULLING TERMINAL {name} - sleep, /tmp - idle" in r.getMessage()
+        for r in records
+    )
 
 
 async def test_cli_reports_defunct_terminal_removed(

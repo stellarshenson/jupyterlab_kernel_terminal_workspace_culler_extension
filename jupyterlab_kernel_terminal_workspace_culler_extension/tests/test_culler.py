@@ -1,6 +1,8 @@
 """Unit tests for the resource culler."""
 
 import json
+import logging
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -299,6 +301,124 @@ def _pty_with_clients(n_clients: int, alive: bool = False) -> MagicMock:
     pty.clients = [MagicMock() for _ in range(n_clients)]
     pty.ptyproc.isalive.return_value = alive
     return pty
+
+
+class TestTerminalCullMessage:
+    """ACC-TERM-43: the cull message names the terminal, the foreground
+    process and its cwd; a terminal with no live process shows the title alone."""
+
+    @pytest.mark.asyncio
+    async def test_cull_result_terminal_details_names_process_and_cwd(
+        self, culler, mock_server_app, monkeypatch, caplog
+    ):
+        idle_time = datetime.now(timezone.utc) - timedelta(minutes=120)
+        mock_server_app.terminal_manager.list.return_value = [
+            {"name": "3", "last_activity": idle_time}
+        ]
+        monkeypatch.setattr(
+            culler,
+            "_terminal_process_info",
+            lambda mgr, name: ("claude", "/home/lab/ws/graphs"),
+        )
+
+        with caplog.at_level(logging.INFO):
+            await culler._cull_idle_resources()
+
+        result = culler.get_last_cull_result()
+        assert result["terminal_details"] == [
+            {
+                "name": "3",
+                "idle_minutes": 120.0,
+                "process": "claude",
+                "cwd": "/home/lab/ws/graphs",
+            }
+        ]
+        assert (
+            "[Culler] CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - "
+            "idle 120.0 min"
+        ) in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_no_live_process_keeps_current_log_and_no_detail(
+        self, culler, mock_server_app, monkeypatch, caplog
+    ):
+        idle_time = datetime.now(timezone.utc) - timedelta(minutes=120)
+        mock_server_app.terminal_manager.list.return_value = [
+            {"name": "3", "last_activity": idle_time}
+        ]
+        monkeypatch.setattr(
+            culler, "_terminal_process_info", lambda mgr, name: (None, None)
+        )
+
+        with caplog.at_level(logging.INFO):
+            await culler._cull_idle_resources()
+
+        assert (
+            "[Culler] CULLING TERMINAL 3 - idle 120.0 minutes (threshold: 60)"
+        ) in caplog.text
+        # the entry still carries the title data; process and cwd stay null so
+        # the toast shows the title alone
+        assert culler.get_last_cull_result()["terminal_details"] == [
+            {"name": "3", "idle_minutes": 120.0, "process": None, "cwd": None}
+        ]
+
+    def test_terminal_process_info_guards(self, culler, mock_server_app, monkeypatch):
+        """A mock pty, a non-tty fd and a pty without a foreground group all
+        degrade to no detail instead of raising."""
+        mock_server_app.terminal_manager.terminals = {"1": _pty_with_clients(0)}
+
+        # ptyproc.fd is a MagicMock, not an int
+        assert culler._terminal_process_info(
+            mock_server_app.terminal_manager, "1"
+        ) == (None, None)
+
+        mock_server_app.terminal_manager.terminals["1"].ptyproc.fd = 7
+        monkeypatch.setattr(
+            os, "tcgetpgrp", MagicMock(side_effect=OSError("not a tty"))
+        )
+        assert culler._terminal_process_info(
+            mock_server_app.terminal_manager, "1"
+        ) == (None, None)
+
+        monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=0))
+        assert culler._terminal_process_info(
+            mock_server_app.terminal_manager, "1"
+        ) == (None, None)
+
+        monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=42))
+        monkeypatch.setattr(
+            Path,
+            "read_text",
+            MagicMock(
+                side_effect=UnicodeDecodeError(
+                    "utf-8", b"\xff", 0, 1, "invalid start byte"
+                )
+            ),
+        )
+        assert culler._terminal_process_info(
+            mock_server_app.terminal_manager, "1"
+        ) == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_process_info_captured_before_terminate(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        idle_time = datetime.now(timezone.utc) - timedelta(minutes=120)
+        mock_server_app.terminal_manager.list.return_value = [
+            {"name": "3", "last_activity": idle_time}
+        ]
+        mock_server_app.terminal_manager.terminals = {"3": _pty_with_clients(0)}
+        seen: list[bool] = []
+
+        def capture(mgr, name):
+            seen.append(name in mock_server_app.terminal_manager.terminals)
+            return None, None
+
+        monkeypatch.setattr(culler, "_terminal_process_info", capture)
+
+        await culler._cull_terminals()
+
+        assert seen == [True]
 
 
 class TestWebsocketTabProtection:

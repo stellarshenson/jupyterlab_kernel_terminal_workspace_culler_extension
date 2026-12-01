@@ -8,6 +8,7 @@ import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { ITerminalTracker } from '@jupyterlab/terminal';
 
 import { requestAPI } from './request';
+import { terminalCullMessages } from './messages';
 
 // Store settings for notification check and intervals
 let showNotifications = true;
@@ -110,11 +111,18 @@ async function pollCullResults(app: JupyterFrontEnd): Promise<void> {
       kernels_culled: string[];
       terminals_culled: string[];
       workspaces_culled: string[];
+      terminal_details?: Array<{
+        name: string;
+        idle_minutes: number;
+        process?: string | null;
+        cwd?: string | null;
+      }>;
     }>('cull-result');
 
     const kernelCount = result.kernels_culled?.length ?? 0;
     const terminalCount = result.terminals_culled?.length ?? 0;
     const workspaceCount = result.workspaces_culled?.length ?? 0;
+    const terminalDetails = result.terminal_details ?? [];
 
     if (
       showNotifications &&
@@ -124,23 +132,35 @@ async function pollCullResults(app: JupyterFrontEnd): Promise<void> {
       if (kernelCount > 0) {
         lines.push(`Kernels: ${kernelCount}`);
       }
-      if (terminalCount > 0) {
+      // Per-terminal toasts carry the name, process and cwd; the count line is
+      // only the fallback when the backend sent no detail
+      if (terminalCount > 0 && terminalDetails.length === 0) {
         lines.push(`Terminals: ${terminalCount}`);
       }
       if (workspaceCount > 0) {
         lines.push(`Workspaces: ${workspaceCount}`);
       }
 
+      const messages: string[] = [];
+      if (lines.length > 1) {
+        messages.push(lines.join('\n'));
+      }
+      messages.push(...terminalCullMessages(terminalDetails));
+
       // Try to use jupyterlab-notifications-extension if available
       if (app.commands.hasCommand('jupyterlab-notifications:send')) {
-        await app.commands.execute('jupyterlab-notifications:send', {
-          message: lines.join('\n'),
-          type: 'info',
-          autoClose: 5000
-        });
+        for (const message of messages) {
+          await app.commands.execute('jupyterlab-notifications:send', {
+            message,
+            type: 'info',
+            autoClose: 5000
+          });
+        }
       } else {
         // Fallback to console log
-        console.info('[Culler]', lines.join(' | '));
+        for (const message of messages) {
+          console.info('[Culler]', message);
+        }
       }
     }
   } catch {

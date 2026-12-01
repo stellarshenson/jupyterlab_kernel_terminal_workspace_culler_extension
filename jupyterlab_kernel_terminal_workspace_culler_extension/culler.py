@@ -1,6 +1,7 @@
 """Resource culler for idle kernels, terminals, and workspaces."""
 
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -37,12 +38,16 @@ class ResourceCuller:
         self._settings_received = False
 
         # Last culling result for notification polling
-        self._last_cull_result: dict[str, list[str]] = {
+        self._last_cull_result: dict[str, list[Any]] = {
             "kernels_culled": [],
             "terminals_culled": [],
             "workspaces_culled": [],
         }
         self._result_consumed = True  # Track if frontend has fetched the result
+
+        # Per-terminal detail for the current pass: name, idle minutes and the
+        # foreground process and cwd read before the terminal was terminated
+        self._terminal_cull_details: list[dict[str, Any]] = []
 
         # Active terminals reported by frontend, keyed by client id ->
         # (names, last report time, client report interval in minutes).
@@ -217,7 +222,7 @@ class ResourceCuller:
             self._periodic_callback = None
             logger.info("[Culler] Stopped")
 
-    def get_last_cull_result(self) -> dict[str, list[str]]:
+    def get_last_cull_result(self) -> dict[str, list[Any]]:
         """Return last culling result and mark as consumed."""
         if self._result_consumed:
             return {"kernels_culled": [], "terminals_culled": [], "workspaces_culled": []}
@@ -324,6 +329,42 @@ class ResourceCuller:
         pty = terminals.get(name)
         return bool(pty is not None and getattr(pty, "clients", None))
 
+    def _terminal_process_info(
+        self, terminal_mgr: Any, name: str
+    ) -> tuple[str | None, str | None]:
+        """Foreground process name and cwd of a terminal's pty.
+
+        Reads the pty's foreground process group leader, so the command running
+        in the terminal is named rather than the shell that started it. Linux
+        only: every failure returns ``(None, None)`` and the caller keeps the
+        plain cull message.
+        """
+        terminals = getattr(terminal_mgr, "terminals", None)
+        if not isinstance(terminals, dict):
+            return None, None
+        ptyproc = getattr(terminals.get(name), "ptyproc", None)
+        fd = getattr(ptyproc, "fd", None)
+        # a closed pty's fd is -1; a mock pty's is not an int at all
+        if type(fd) is not int or fd < 0:
+            return None, None
+        try:
+            pgid = os.tcgetpgrp(fd)
+        except OSError:
+            return None, None
+        if pgid <= 0:  # no foreground process group
+            return None, None
+        try:
+            process = Path(f"/proc/{pgid}/comm").read_text().strip()
+        except (OSError, UnicodeDecodeError):
+            return None, None
+        if not process:
+            return None, None
+        try:
+            cwd = os.readlink(f"/proc/{pgid}/cwd")
+        except OSError:
+            cwd = None
+        return process, cwd
+
     def _terminal_has_active_tab(self, name: str) -> bool:
         """Check if a terminal has an open tab: a live websocket client
         (ground truth) or a recent frontend report naming it."""
@@ -386,6 +427,7 @@ class ResourceCuller:
         kernels_culled: list[str] = []
         terminals_culled: list[str] = []
         workspaces_culled: list[str] = []
+        self._terminal_cull_details = []
 
         if self._kernel_cull_enabled:
             kernels_culled = await self._cull_kernels()
@@ -404,6 +446,7 @@ class ResourceCuller:
                 "kernels_culled": kernels_culled,
                 "terminals_culled": terminals_culled,
                 "workspaces_culled": workspaces_culled,
+                "terminal_details": self._terminal_cull_details,
             }
             self._result_consumed = False
 
@@ -561,7 +604,14 @@ class ResourceCuller:
                     continue
 
                 idle_minutes = (now - last_activity).total_seconds() / 60
-                if past_max:
+                process, cwd = self._terminal_process_info(terminal_mgr, name)
+                if process:
+                    detail = f"{process}, {cwd}" if cwd else process
+                    logger.info(
+                        f"[Culler] CULLING TERMINAL {name} - {detail} - "
+                        f"idle {idle_minutes:.1f} min"
+                    )
+                elif past_max:
                     logger.info(
                         f"[Culler] CULLING TERMINAL {name} - idle {idle_minutes:.1f} minutes, "
                         f"past the maximum ({self._terminal_cull_max_idle_timeout}); "
@@ -576,6 +626,14 @@ class ResourceCuller:
                 if await self._terminate_terminal(terminal_mgr, name):
                     logger.info(f"[Culler] Terminal {name} culled successfully")
                     culled.append(name)
+                    self._terminal_cull_details.append(
+                        {
+                            "name": name,
+                            "idle_minutes": round(idle_minutes, 1),
+                            "process": process,
+                            "cwd": cwd,
+                        }
+                    )
                 else:
                     self._terminal_cull_failed.add(name)
                     logger.warning(

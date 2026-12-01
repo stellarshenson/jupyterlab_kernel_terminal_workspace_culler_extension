@@ -116,6 +116,15 @@ which terminals the periodic culler may end, and how it knows one really ended
   - test-tags: UNIT
   - log: 2026-09-24T13:23:08Z @kj added
   - log: 2026-09-24T14:22:46Z @kj closed: verified
+- [x] `ACC-TERM-43-CULL-MESSAGE` **Terminal cull message names process and cwd** - MEDIUM; Culled terminal message names terminal, process and cwd. Toast title: Terminal 3 culled after 61 min idle; detail: claude - /home/lab/ws/graphs. Log: CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - idle 61.2 min. Foreground process group leader named; no live process shows title alone. Idle renders as minutes below 120, hours from 120, days from 1440; a cwd too long for the 140-character toast elides in the middle with the leaf kept.
+  - evidence: 112 pytest, 11 jest, lint and tsc green; adversarial round 2 SHIP, 0 findings; functional test names sleep and /tmp on a real pty; jest covers elision and idle units
+  - test: cull a terminal running claude from fish; toast and log name claude and its cwd
+  - test-tags: UNIT, FUNCTIONAL
+  - mechanism: 2026-12-01T11:47:18Z @kj tcgetpgrp on the pty master gives the foreground group; /proc/<pid>/comm and cwd name it
+  - log: 2026-12-01T11:47:18Z @kj added
+  - log: 2026-12-01T12:40:59Z @kj closed
+  - log: 2026-12-01T13:06:55Z @kj amended text "Culled terminal message names terminal, process and cwd. Toast title: Terminal 3 culled after 61 min idle; detail: claude - /home/lab/ws/graphs. Log: CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - idle 61.2 min. Foreground process group leader is named; no live process shows title alone." -> "Culled terminal message names terminal, process and cwd. Toast title: Terminal 3 culled after 61 min idle; detail: claude - /home/lab/ws/graphs. Log: CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - idle 61.2 min. Foreground process group leader named; no live process shows title alone. Idle renders as minutes below 120, hours from 120, days from 1440; a cwd too long for the 140-character toast elides in the middle with the leaf kept."; reason: owner approved the two deferred toast rules after the review
+  - log: 2026-12-01T13:06:55Z @kj edited evidence "112 pytest, 8 jest, lint and tsc green; adversarial confirming round 2 SHIP, 0 findings; functional test names sleep and /tmp on a real pty" -> "112 pytest, 11 jest, lint and tsc green; adversarial round 2 SHIP, 0 findings; functional test names sleep and /tmp on a real pty; jest covers elision and idle units"
 
 ## Workspace culling `WSPACE`
 

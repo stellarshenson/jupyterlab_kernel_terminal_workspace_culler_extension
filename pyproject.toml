@@ -100,3 +100,7 @@ before-publish-assets = ["""python -c "import pathlib, pypiserver; [f.write_text
 
 [tool.check-wheel-contents]
 ignore = ["W002"]
+
+[tool.pytest.ini_options]
+# tmp/ holds gitignored workflow scratch; test snapshots there are not the suite
+norecursedirs = ["*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "tmp"]

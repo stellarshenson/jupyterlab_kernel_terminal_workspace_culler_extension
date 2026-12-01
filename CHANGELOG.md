@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.39] - 2026-12-01
+
+### Added
+
+- Terminal cull message names the terminal, the pty's foreground process and its cwd: toast title `Terminal 3 culled after 61 min idle` with detail `claude - /home/lab/ws/graphs`, and log line `[Culler] CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - idle 61.2 min`; a terminal with no live process shows the title alone
+- Idle time in the title renders in minutes below 120, hours from 120 and days from 1440
+- Batch terminal culls cap the toasts at three and add a `N more terminals culled - see the server log for details` line
+
+### Changed
+
+- The cull result gains `terminal_details` with the name, idle minutes, process and cwd of each culled terminal; `terminals_culled` keeps its list of names
+- A cwd longer than the 140-character toast elides in the middle so the leaf directory stays visible; the server log keeps the full path
+
+### Fixed
+
+- A non-UTF-8 process name raised `UnicodeDecodeError` and stopped that terminal's cull on every pass; the guard now catches it and the terminal is culled with the title-only message
+- `make test` no longer collects Python test files copied under the gitignored `tmp` directory, which failed the release test step when workflow snapshots were present
+
 ## [1.0.28] - 2026-10-02
 
 ### Added
