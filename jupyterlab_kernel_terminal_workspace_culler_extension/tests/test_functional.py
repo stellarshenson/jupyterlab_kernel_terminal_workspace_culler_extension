@@ -215,6 +215,47 @@ async def test_culled_terminal_names_process_and_cwd(
     )
 
 
+async def test_culled_terminal_cwd_relative_to_server_root(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """DEF-TERM-30: a cwd inside the server root folder is shown relative to it."""
+    sub = os.path.join(jp_serverapp.root_dir, "private", "graphs")
+    os.makedirs(sub)
+    terminal_manager = _terminal_manager(jp_serverapp)
+    name, term = await _new_terminal(jp_fetch, terminal_manager)
+    term.ptyproc.write(f"cd {sub} && exec sleep 600\n")
+
+    def foreground_is_sleep():
+        try:
+            with open(f"/proc/{term.ptyproc.pid}/comm") as comm:
+                return comm.read().strip() == "sleep"
+        except OSError:
+            return False
+
+    await _wait_for(foreground_is_sleep)
+    await _idle(term, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    jp_serverapp.log.addHandler(handler)
+    try:
+        await _culler()._cull_idle_resources()
+    finally:
+        jp_serverapp.log.removeHandler(handler)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
+        (name, "sleep", "private/graphs")
+    ]
+    assert any(
+        f"[Culler] CULLING TERMINAL {name} - sleep, private/graphs - idle"
+        in r.getMessage()
+        for r in records
+    )
+
+
 async def test_cli_reports_defunct_terminal_removed(
     jp_fetch, jp_serverapp, jp_http_port, jp_base_url, jp_auth_header, orphans, tmp_path
 ):

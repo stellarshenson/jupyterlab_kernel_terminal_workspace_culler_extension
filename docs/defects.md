@@ -44,6 +44,13 @@ the periodic terminal culler: which terminals it may end, and whether it really 
   - log: 2026-09-03T16:15:12Z @kj fixed: `terminate(name, force=True)`; `_terminal_removed` reads the registry as the outcome signal; `_reap_defunct_terminal` runs `on_eof` by hand when the entry survives and the shell is dead, then pops the entry even if `on_eof` raised; `_terminal_cull_failed` skips a terminal that survived anyway, so one stuck terminal costs one attempt rather than one per interval; the orphan process is left alone
   - log: 2026-09-03T16:15:12Z @kj residual, filed separately: the CLI terminates through jupyter's own `DELETE /api/terminals/<name>`, which cannot reap and answers 204 regardless
   - log: 2026-09-03T16:15:12Z @kj closed
+- [x] `DEF-TERM-30-CWD-ROOT` **Cull toast shows absolute cwd** - MINOR; toast "Terminal 3 culled after 65 min idle" names "fish - /home/lab/workspace/private/jupyterlab/jupyterlab_ai_code_assistants_extension"; path should be relative to the server root_dir /home/lab/workspace; `culler.py`
+  - evidence: unit test_cwd_shown_relative_to_server_root (under-root, root-itself, outside-root) and test_cwd_relative_to_symlinked_server_root, functional test_culled_terminal_cwd_relative_to_server_root; 4 of the 5 failed before the fix; make test 117 pytest, 11 jest green, lint green; adversarial review SHIP
+  - repro: leave a fish terminal idle in a folder under root_dir past the idle timeout; toast shows the absolute path
+  - test-tags: UNIT, FUNCTIONAL
+  - root-cause: 2026-12-11T15:57:03Z @kj _terminal_process_info returns os.readlink(/proc/<pgid>/cwd) unchanged; nothing makes it relative to ServerApp.root_dir
+  - log: 2026-12-11T15:57:03Z @kj added
+  - log: 2026-12-11T16:18:21Z @kj closed: fixed: cwd made relative to the realpath of ServerApp.root_dir in _terminal_process_info; culler.py
 
 ## Workspace culling `WSPACE`
 

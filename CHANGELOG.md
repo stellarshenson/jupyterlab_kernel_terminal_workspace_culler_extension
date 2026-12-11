@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.41] - 2026-12-11
+
+### Fixed
+
+- The terminal cull toast and log line name the cwd relative to the server root folder (`ServerApp.root_dir`, symlinks resolved), as the file browser names folders: `fish - private/jupyterlab/x` instead of `fish - /home/lab/workspace/private/jupyterlab/x`; the root itself shows `.` and a cwd outside the root keeps its absolute path
+
 ## [1.0.40] - 2026-12-01
 
 ### Changed

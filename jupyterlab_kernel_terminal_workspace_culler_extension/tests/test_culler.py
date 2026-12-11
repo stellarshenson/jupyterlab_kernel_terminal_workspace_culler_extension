@@ -16,6 +16,7 @@ from jupyterlab_kernel_terminal_workspace_culler_extension.culler import Resourc
 def mock_server_app():
     """Create a mock server app with kernel and terminal managers."""
     app = MagicMock()
+    app.root_dir = "/srv/jupyter"  # ServerApp.root_dir is a str
 
     # Mock kernel manager
     app.kernel_manager = MagicMock()
@@ -398,6 +399,55 @@ class TestTerminalCullMessage:
         assert culler._terminal_process_info(
             mock_server_app.terminal_manager, "1"
         ) == (None, None)
+
+    @staticmethod
+    def _process_info_in(culler, mock_server_app, monkeypatch, cwd):
+        """The real _terminal_process_info for a pty whose foreground process
+        is ``claude`` running in ``cwd``."""
+        mock_server_app.terminal_manager.terminals = {"1": _pty_with_clients(0)}
+        mock_server_app.terminal_manager.terminals["1"].ptyproc.fd = 7
+        monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=42))
+        monkeypatch.setattr(Path, "read_text", MagicMock(return_value="claude\n"))
+        readlink = os.readlink  # os.path.realpath may call it for the root
+        monkeypatch.setattr(
+            os, "readlink", lambda p: cwd if p == "/proc/42/cwd" else readlink(p)
+        )
+        return culler._terminal_process_info(mock_server_app.terminal_manager, "1")
+
+    @pytest.mark.parametrize(
+        "cwd, shown",
+        [
+            ("{root}/private/jupyterlab/x", "private/jupyterlab/x"),
+            ("{root}", "."),
+            ("{root}-sibling/x", "{root}-sibling/x"),
+        ],
+        ids=["under-root", "root-itself", "outside-root"],
+    )
+    def test_cwd_shown_relative_to_server_root(
+        self, culler, mock_server_app, monkeypatch, tmp_path, cwd, shown
+    ):
+        """DEF-TERM-30: the cwd inside the server root folder is relative to it,
+        "." at the root, and absolute outside it."""
+        root = tmp_path.resolve() / "root"
+        root.mkdir()
+        mock_server_app.root_dir = str(root)
+        assert self._process_info_in(
+            culler, mock_server_app, monkeypatch, cwd.format(root=root)
+        ) == ("claude", shown.format(root=root))
+
+    def test_cwd_relative_to_symlinked_server_root(
+        self, culler, mock_server_app, monkeypatch, tmp_path
+    ):
+        """DEF-TERM-30: /proc/<pid>/cwd is resolved, so a root_dir that is a
+        symlink is resolved before the comparison."""
+        root = tmp_path.resolve() / "root"
+        (root / "graphs").mkdir(parents=True)
+        link = tmp_path / "link"
+        link.symlink_to(root)
+        mock_server_app.root_dir = str(link)
+        assert self._process_info_in(
+            culler, mock_server_app, monkeypatch, str(root / "graphs")
+        ) == ("claude", "graphs")
 
     @pytest.mark.asyncio
     async def test_process_info_captured_before_terminate(

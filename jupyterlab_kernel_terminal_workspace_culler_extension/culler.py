@@ -337,7 +337,7 @@ class ResourceCuller:
         Reads the pty's foreground process group leader, so the command running
         in the terminal is named rather than the shell that started it. Linux
         only: every failure returns ``(None, None)`` and the caller keeps the
-        plain cull message.
+        plain cull message. A cwd inside the server root is relative to it.
         """
         terminals = getattr(terminal_mgr, "terminals", None)
         if not isinstance(terminals, dict):
@@ -363,6 +363,11 @@ class ResourceCuller:
             cwd = os.readlink(f"/proc/{pgid}/cwd")
         except OSError:
             cwd = None
+        else:
+            # /proc/<pid>/cwd is resolved; root_dir may be a symlink
+            root = Path(os.path.realpath(self._server_app.root_dir))
+            if Path(cwd).is_relative_to(root):
+                cwd = str(Path(cwd).relative_to(root))
         return process, cwd
 
     def _terminal_has_active_tab(self, name: str) -> bool:

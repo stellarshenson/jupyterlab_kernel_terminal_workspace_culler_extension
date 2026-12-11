@@ -66,13 +66,13 @@ Culling actions are logged at INFO level with `[Culler]` prefix:
 ```
 [Culler] CULLING KERNEL abc123 - idle 65.2 minutes (threshold: 60)
 [Culler] Kernel abc123 culled successfully
-[Culler] CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - idle 61.2 min
+[Culler] CULLING TERMINAL 3 - claude, projects/graphs - idle 61.2 min
 [Culler] Terminal 3 culled successfully
 ```
 
-The terminal line names the foreground process of the pty and its working directory (Linux only). A terminal with no live process keeps the earlier form without them: `[Culler] CULLING TERMINAL 1 - idle 62.1 minutes (threshold: 60)`.
+The terminal line names the foreground process of the pty and its working directory (Linux only). The working directory is shown relative to the server root folder (`ServerApp.root_dir`), as `.` at the root, and as an absolute path outside it. A terminal with no live process keeps the earlier form without them: `[Culler] CULLING TERMINAL 1 - idle 62.1 minutes (threshold: 60)`.
 
-The toast for each culled terminal shows the same facts: `Terminal 3 culled after 61 min idle`, then `claude - /home/lab/ws/graphs`. Idle time below 120 minutes shows minutes, from 120 hours, from 1440 days. A path too long for the toast is elided in the middle so the leaf directory stays visible; the server log keeps the full path. A cull of more than three terminals shows three toasts and one line counting the rest.
+The toast for each culled terminal shows the same facts: `Terminal 3 culled after 61 min idle`, then `claude - projects/graphs`. Idle time below 120 minutes shows minutes, from 120 hours, from 1440 days. A path too long for the toast is elided in the middle so the leaf directory stays visible; the server log shows the path without elision. A cull of more than three terminals shows three toasts and one line counting the rest.
 
 Run JupyterLab with `--log-level=INFO` to see culling activity.
 
