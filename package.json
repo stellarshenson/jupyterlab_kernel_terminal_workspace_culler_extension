@@ -1,15 +1,15 @@
 {
-    "name": "@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension",
-    "version": "1.0.41",
+    "name": "@stellarshenson/jupyterlab-resource-culler-extension",
+    "version": "1.0.42",
     "description": "Jupyterlab extension to kill unused kernels, terminals and workspaces. User can configure the idle time (minutes) after which the resource will be released automatically. This helps with the locked memory, insane number of terminals opened etc.",
     "keywords": [
         "jupyter",
         "jupyterlab",
         "jupyterlab-extension"
     ],
-    "homepage": "https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension",
+    "homepage": "https://github.com/stellarshenson/jupyterlab_resource_culler_extension",
     "bugs": {
-        "url": "https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension/issues"
+        "url": "https://github.com/stellarshenson/jupyterlab_resource_culler_extension/issues"
     },
     "license": "BSD-3-Clause",
     "author": {
@@ -27,7 +27,7 @@
     "style": "style/index.css",
     "repository": {
         "type": "git",
-        "url": "https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension.git"
+        "url": "https://github.com/stellarshenson/jupyterlab_resource_culler_extension.git"
     },
     "scripts": {
         "build": "jlpm build:lib && jlpm build:labextension:dev",
@@ -39,7 +39,7 @@
         "clean": "jlpm clean:lib",
         "clean:lib": "rimraf lib tsconfig.tsbuildinfo",
         "clean:lintcache": "rimraf .eslintcache .stylelintcache",
-        "clean:labextension": "rimraf jupyterlab_kernel_terminal_workspace_culler_extension/labextension jupyterlab_kernel_terminal_workspace_culler_extension/_version.py",
+        "clean:labextension": "rimraf jupyterlab_resource_culler_extension/labextension jupyterlab_resource_culler_extension/_version.py",
         "clean:all": "jlpm clean:lib && jlpm clean:labextension && jlpm clean:lintcache",
         "eslint": "jlpm eslint:check --fix",
         "eslint:check": "eslint . --cache",
@@ -109,12 +109,12 @@
                     "pip"
                 ],
                 "base": {
-                    "name": "jupyterlab_kernel_terminal_workspace_culler_extension"
+                    "name": "jupyterlab_resource_culler_extension"
                 }
             }
         },
         "extension": true,
-        "outputDir": "jupyterlab_kernel_terminal_workspace_culler_extension/labextension",
+        "outputDir": "jupyterlab_resource_culler_extension/labextension",
         "schemaDir": "schema"
     },
     "prettier": {
