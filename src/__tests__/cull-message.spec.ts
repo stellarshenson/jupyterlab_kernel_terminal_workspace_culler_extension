@@ -540,13 +540,13 @@ describe('terminalCullMessage', () => {
 });
 
 describe('terminalCullMessages', () => {
-  it('returns no messages for no details', () => {
-    expect(terminalCullMessages([])).toEqual([]);
+  it('returns no messages for no details', async () => {
+    expect(await terminalCullMessages([])).toEqual([]);
   });
 
-  it('formats one detail with the full layout', () => {
+  it('formats one detail with the full layout', async () => {
     expect(
-      terminalCullMessages([
+      await terminalCullMessages([
         {
           name: '3',
           idle_minutes: 61.2,
@@ -561,8 +561,8 @@ describe('terminalCullMessages', () => {
     ]);
   });
 
-  it('returns one message per detail up to three, with no remainder', () => {
-    const messages = terminalCullMessages([
+  it('returns one message per detail up to three, with no remainder', async () => {
+    const messages = await terminalCullMessages([
       { name: '1', idle_minutes: 60 },
       { name: '2', idle_minutes: 70 },
       { name: '3', idle_minutes: 80 }
@@ -574,13 +574,100 @@ describe('terminalCullMessages', () => {
     ]);
   });
 
-  it('caps at three messages and appends the remainder line', () => {
-    const messages = terminalCullMessages(
+  it('caps at three messages and appends the remainder line', async () => {
+    const messages = await terminalCullMessages(
       ['1', '2', '3', '4', '5'].map(name => ({ name, idle_minutes: 60 }))
     );
     expect(messages).toHaveLength(4);
     expect(messages[3]).toEqual(
       '2 more terminals culled - see the server log for details'
     );
+  });
+
+  it('loads the toast fonts for the detail text before fitting', async () => {
+    let fontsLoaded = false;
+    const load = jest.fn((_font: string, _text: string) =>
+      Promise.resolve().then(() => {
+        fontsLoaded = true;
+        return [];
+      })
+    );
+    const originalFonts = (document as Document & { fonts?: unknown }).fonts;
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { load }
+    });
+    const cssVars: Record<string, string> = {
+      '--toastify-toast-width': '25em',
+      '--jp-ui-font-size1': '13px',
+      '--jp-ui-font-family': '"Test Sans"'
+    };
+    const styleSpy = jest.spyOn(window, 'getComputedStyle').mockImplementation(
+      (element: Element) =>
+        ({
+          getPropertyValue: (name: string) => cssVars[name] ?? '',
+          position: element.classList.contains('Toastify__toast-container')
+            ? 'fixed'
+            : 'static'
+        }) as unknown as CSSStyleDeclaration
+    );
+    const rectSpy = jest
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue({
+        width: 200,
+        height: 0,
+        top: 0,
+        left: 0,
+        right: 200,
+        bottom: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({})
+      } as DOMRect);
+    const contextSpy = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(
+        () =>
+          ({
+            font: '',
+            measureText: (text: string) => ({
+              width: text.length * (fontsLoaded ? 10 : 5)
+            })
+          }) as unknown as CanvasRenderingContext2D
+      );
+    try {
+      const cwd = 'a'.repeat(100);
+      const messages = await terminalCullMessages([
+        { name: '1', idle_minutes: 60, process: 'x', cwd }
+      ]);
+      const path = visibleLines(messages[0])[2];
+
+      // Loaded glyphs are 10px wide, so at most 19 chars fit in lineWidth 198;
+      // fitting the unloaded 5px metrics would keep 39.
+      expect(Array.from(path).length).toBeLessThanOrEqual(19);
+      expect(path.startsWith(ELLIPSIS)).toBe(true);
+      expect(load).toHaveBeenCalledTimes(3);
+      for (const call of load.mock.calls) {
+        expect(call[1]).toContain(cwd);
+        expect(call[1]).toContain(ELLIPSIS);
+      }
+      expect(load.mock.calls.map(call => call[0])).toEqual([
+        '13px "Test Sans"',
+        'bold 13px "Test Sans"',
+        `${13 * 0.85}px "Test Sans"`
+      ]);
+    } finally {
+      contextSpy.mockRestore();
+      rectSpy.mockRestore();
+      styleSpy.mockRestore();
+      if (originalFonts === undefined) {
+        delete (document as unknown as { fonts?: unknown }).fonts;
+      } else {
+        Object.defineProperty(document, 'fonts', {
+          configurable: true,
+          value: originalFonts
+        });
+      }
+    }
   });
 });

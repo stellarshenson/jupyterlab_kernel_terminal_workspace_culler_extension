@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.43] - 2026-12-18
+
+### Fixed
+
+- Toast detail lines wait for the toast webfonts to load before width fitting, so a path containing CJK glyphs no longer wraps when the browser loads Noto Sans SC Variable only during DOM rendering; `terminalCullMessages` awaits `document.fonts.load` and its caller awaits the result
+
 ## [1.0.42] - 2026-12-18
 
 ### Added

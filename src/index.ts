@@ -145,7 +145,7 @@ async function pollCullResults(app: JupyterFrontEnd): Promise<void> {
       if (lines.length > 1) {
         messages.push(lines.join('\n'));
       }
-      messages.push(...terminalCullMessages(terminalDetails));
+      messages.push(...(await terminalCullMessages(terminalDetails)));
 
       // Try to use jupyterlab-notifications-extension if available
       if (app.commands.hasCommand('jupyterlab-notifications:send')) {

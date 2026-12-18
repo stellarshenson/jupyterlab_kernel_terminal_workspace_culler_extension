@@ -51,6 +51,13 @@ the periodic terminal culler: which terminals it may end, and whether it really 
   - root-cause: 2026-12-11T15:57:03Z @kj _terminal_process_info returns os.readlink(/proc/<pgid>/cwd) unchanged; nothing makes it relative to ServerApp.root_dir
   - log: 2026-12-11T15:57:03Z @kj added
   - log: 2026-12-11T16:18:21Z @kj closed: fixed: cwd made relative to the realpath of ServerApp.root_dir in _terminal_process_info; culler.py
+- [x] `DEF-TERM-31-TOAST-WRAP` **toast path line wraps when webfont loads after fitting** - MEDIUM; CI Build Integration tests run 50256213140 failed: the terminal cull toast path line wraps in the real notifications renderer on JupyterLab 4.7.0 with CI fonts; cause: canvas measureText measures fallback glyphs while the webfont is unloaded; fix: await document.fonts.load before fitting; `src/messages.ts`, `src/index.ts`
+  - evidence: await document.fonts.load for normal, bold and 0.85em specs before fitting; jest 32/32, pytest 145, lint, tsc and build:prod green; Playwright 4/4 on JupyterLab 4.6.7 and 4.7.0; review SHIP round 1
+  - repro: from ui-tests on JupyterLab 4.7.0 with CI fonts (Liberation + NotoColorEmoji only) and clean HOME: jlpm playwright test tests/jupyterlab_resource_culler_extension.spec.ts; second toast path wraps, expectOneLine top spread 16
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-18T09:46:42Z @kj canvas measureText does not trigger @font-face loading; Noto Sans SC Variable is unloaded at fit time, so 東京 measures with fallback glyphs and the accepted 249px candidate widens to 265px against the 251px line once DOM rendering loads it
+  - log: 2026-12-18T09:46:42Z @kj added
+  - log: 2026-12-18T09:46:44Z @kj closed: fixed: await document.fonts.load before fitting
 
 ## Workspace culling `WSPACE`
 

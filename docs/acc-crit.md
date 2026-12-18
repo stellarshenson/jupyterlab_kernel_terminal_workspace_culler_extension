@@ -208,6 +208,13 @@ which terminals the periodic culler may end, and how it knows one really ended
   - log: 2026-12-17T20:42:30Z @kj edited text "the server log line is `[Culler] CULLING TERMINAL <name> - <process>, <cwd> - idle <n.n> min`, naming the foreground process group leader and the cwd under the same root-relative or absolute rule" -> "the server log line is `[Culler] CULLING TERMINAL <name> - <process>, <cwd> - idle <n.n> min`, with <process> the command line as executed, all arguments included, of the foreground process group leader, and <cwd> under the same root-relative or absolute rule"; test "functional test culls a terminal running claude from a folder; assert CULLING TERMINAL line and cwd; outside root stays absolute" -> "functional test culls a terminal running a command with arguments; assert CULLING TERMINAL line carries the full command line and cwd; outside root stays absolute"
   - log: 2026-12-17T20:57:01Z @kj edited test "functional test culls a terminal running a command with arguments; assert CULLING TERMINAL line carries the full command line and cwd; outside root stays absolute" -> "functional tests cull terminals running commands with arguments from a root subfolder, the root itself and /tmp; assert the CULLING TERMINAL line carries the full command line and the relative or absolute cwd"
   - log: 2026-12-17T23:26:34Z @kj closed: verified
+- [x] `ACC-TERM-61-TOAST-FIT` **Toast detail lines fit on one line with loaded fonts** - MEDIUM; the terminal cull toast Process and path detail lines stay on one line in the real notifications renderer on supported JupyterLab 4.x and CI fonts; rendered-width measurement matches the DOM, with the conservative fallback kept
+  - evidence: make test 32 jest, 145 pytest; lint and build:prod green; Playwright toast test 4/4 on JupyterLab 4.6.7 and 4.7.0; 4.7.0 CI-font repro failed before fix and passed after; review SHIP round 1
+  - test: ui-tests playwright test "terminal cull toasts fit their detail lines through the notifications renderer"; jest src/__tests__/cull-message.spec.ts loads the toast fonts for the detail text before fitting
+  - test-tags: FUNCTIONAL, UNIT
+  - mechanism: 2026-12-18T09:46:46Z @kj await document.fonts.load for the normal, bold and 0.85em font specs with the detail text before browserToastMetrics fits the lines; fallbackToastMetrics stays unchanged
+  - log: 2026-12-18T09:46:46Z @kj added
+  - log: 2026-12-18T09:46:48Z @kj closed: verified
 
 ## Workspace culling `WSPACE`
 

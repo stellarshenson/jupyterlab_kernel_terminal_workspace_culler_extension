@@ -72,6 +72,68 @@ function truncateLeft(text: string, max: number, truncated = false): string {
   return `${ELLIPSIS}${letters.slice(letters.length - (max - 1)).join('')}`;
 }
 
+/** Font settings the toast message inherits, or null outside a styled browser. */
+function toastFontSetup(): { family: string; size: number } | null {
+  if (
+    typeof document === 'undefined' ||
+    !document.body ||
+    typeof getComputedStyle !== 'function'
+  ) {
+    return null;
+  }
+  const host = document.createElement('div');
+  host.className = 'jp-ThemedContainer';
+  host.style.cssText =
+    'position:absolute;left:-10000px;top:0;width:0;height:0;' +
+    'visibility:hidden;pointer-events:none;overflow:visible;background:transparent';
+  document.body.appendChild(host);
+  try {
+    const style = getComputedStyle(host);
+    const family = style.getPropertyValue('--jp-ui-font-family').trim();
+    const size = parseFloat(style.getPropertyValue('--jp-ui-font-size1'));
+    return family && size > 0 ? { family, size } : null;
+  } finally {
+    host.remove();
+  }
+}
+
+/**
+ * Loads the webfont faces the toast will render text with before canvas
+ * measurement runs. An unloaded webfont is measured with fallback glyphs and
+ * then widens when the DOM renders and loads it, wrapping a fitted line.
+ */
+async function loadToastFonts(text: string): Promise<void> {
+  if (
+    typeof document === 'undefined' ||
+    !document.body ||
+    typeof getComputedStyle !== 'function' ||
+    !document.fonts ||
+    typeof document.fonts.load !== 'function'
+  ) {
+    return;
+  }
+  const rootStyle = getComputedStyle(document.documentElement);
+  if (
+    !rootStyle.getPropertyValue('--toastify-toast-width').trim() ||
+    !rootStyle.getPropertyValue('--jp-ui-font-size1').trim()
+  ) {
+    return;
+  }
+  const setup = toastFontSetup();
+  if (!setup) {
+    return;
+  }
+  const { family, size } = setup;
+  const specs = [
+    `${size}px ${family}`,
+    `bold ${size}px ${family}`,
+    `${size * 0.85}px ${family}`
+  ];
+  await Promise.all(
+    specs.map(spec => document.fonts.load(spec, text).catch(() => []))
+  );
+}
+
 /** Measures the real notifications toast, or null when its CSS or canvas is unavailable. */
 function browserToastMetrics(): ToastMetrics | null {
   if (
@@ -392,26 +454,39 @@ export function terminalCullMessage(
 
 /**
  * Texts of the per-terminal cull notifications: one per terminal, capped at
- * three, with a single remainder line when more terminals were culled.
+ * three, with a single remainder line when more terminals were culled. Loads
+ * the toast fonts for the detail text before fitting so measurement uses the
+ * faces the notification renderer draws.
  */
-export function terminalCullMessages(
+export async function terminalCullMessages(
   details: Array<{
     name: string;
     idle_minutes: number;
     process?: string | null;
     cwd?: string | null;
   }>
-): string[] {
-  const messages = details
-    .slice(0, 3)
-    .map(detail =>
-      terminalCullMessage(
-        detail.name,
-        detail.idle_minutes,
-        detail.process,
-        detail.cwd
-      )
-    );
+): Promise<string[]> {
+  const selected = details.slice(0, 3);
+  if (selected.length === 0) {
+    return [];
+  }
+  const fontSample: string[] = [
+    'Terminal 0123456789 culled after min hour hours day days idle',
+    PROCESS_LABEL,
+    ELLIPSIS
+  ];
+  for (const detail of selected) {
+    fontSample.push(detail.name, detail.process ?? '', detail.cwd ?? '');
+  }
+  await loadToastFonts(fontSample.map(displayText).join(''));
+  const messages = selected.map(detail =>
+    terminalCullMessage(
+      detail.name,
+      detail.idle_minutes,
+      detail.process,
+      detail.cwd
+    )
+  );
   const remaining = details.length - messages.length;
   if (remaining > 0) {
     messages.push(
