@@ -235,7 +235,7 @@ def setup_route_handlers(web_app: tornado.web.Application) -> None:
     """Set up route handlers for the extension."""
     host_pattern = ".*$"
     base_url = web_app.settings["base_url"]
-    namespace = "jupyterlab-kernel-terminal-workspace-culler-extension"
+    namespace = "jupyterlab-resource-culler-extension"
 
     handlers = [
         (url_path_join(base_url, namespace, "settings"), SettingsHandler),

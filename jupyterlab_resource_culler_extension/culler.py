@@ -11,6 +11,11 @@ from tornado.ioloop import PeriodicCallback
 logger = logging.getLogger(__name__)
 
 
+def _display_text(text: str) -> str:
+    """C0 control characters become a space so a value cannot break a log line."""
+    return "".join(" " if ord(ch) < 0x20 else ch for ch in text)
+
+
 class ResourceCuller:
     """Culls idle kernels, terminals, and workspaces based on configurable timeouts."""
 
@@ -332,12 +337,15 @@ class ResourceCuller:
     def _terminal_process_info(
         self, terminal_mgr: Any, name: str
     ) -> tuple[str | None, str | None]:
-        """Foreground process name and cwd of a terminal's pty.
+        """Foreground command line and cwd of a terminal's pty.
 
-        Reads the pty's foreground process group leader, so the command running
-        in the terminal is named rather than the shell that started it. Linux
-        only: every failure returns ``(None, None)`` and the caller keeps the
-        plain cull message. A cwd inside the server root is relative to it.
+        Reads the pty's foreground process group leader's cmdline (arguments
+        joined by spaces, falling back to comm), so the command running in the
+        terminal is named rather than the shell that started it. Linux only:
+        every failure returns ``(None, None)`` and the caller keeps the plain
+        cull message. A cwd inside the server root is relative to it. C0
+        control characters in either value become spaces so the log line,
+        cull result and toast agree and stay single-line.
         """
         terminals = getattr(terminal_mgr, "terminals", None)
         if not isinstance(terminals, dict):
@@ -354,11 +362,26 @@ class ResourceCuller:
         if pgid <= 0:  # no foreground process group
             return None, None
         try:
-            process = Path(f"/proc/{pgid}/comm").read_text().strip()
-        except (OSError, UnicodeDecodeError):
-            return None, None
+            raw = Path(f"/proc/{pgid}/cmdline").read_bytes()
+        except OSError:
+            raw = b""
+        args = raw.split(b"\0")
+        while args and not args[-1]:
+            args.pop()
+        process: str | None = None
+        if args:
+            try:
+                process = " ".join(arg.decode("utf-8") for arg in args)
+            except UnicodeDecodeError:
+                process = None
+        if not process:
+            try:
+                process = Path(f"/proc/{pgid}/comm").read_text().strip()
+            except (OSError, UnicodeDecodeError):
+                process = None
         if not process:
             return None, None
+        process = _display_text(process)
         try:
             cwd = os.readlink(f"/proc/{pgid}/cwd")
         except OSError:
@@ -368,6 +391,7 @@ class ResourceCuller:
             root = Path(os.path.realpath(self._server_app.root_dir))
             if Path(cwd).is_relative_to(root):
                 cwd = str(Path(cwd).relative_to(root))
+            cwd = _display_text(cwd)
         return process, cwd
 
     def _terminal_has_active_tab(self, name: str) -> bool:

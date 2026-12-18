@@ -7,7 +7,7 @@ pytest_plugins = ("pytest_jupyter.jupyter_server", )
 def jp_server_config(jp_server_config):
     return {
         "ServerApp": {
-            "jpserver_extensions": {"jupyterlab_kernel_terminal_workspace_culler_extension": True},
+            "jpserver_extensions": {"jupyterlab_resource_culler_extension": True},
             # Test against a server which requires authentication on all endpoints
             "allow_unauthenticated_access": False,
         }

@@ -3,7 +3,7 @@
 import json
 import logging
 
-NAMESPACE = "jupyterlab-kernel-terminal-workspace-culler-extension"
+NAMESPACE = "jupyterlab-resource-culler-extension"
 
 
 async def test_status_endpoint(jp_fetch):
@@ -144,7 +144,7 @@ async def test_culler_log_lines_reach_the_server_log(jp_serverapp):
     jp_serverapp.log.addHandler(handler)
     try:
         logging.getLogger(
-            "jupyterlab_kernel_terminal_workspace_culler_extension.culler"
+            "jupyterlab_resource_culler_extension.culler"
         ).warning("[Culler] probe")
     finally:
         jp_serverapp.log.removeHandler(handler)

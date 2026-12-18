@@ -1,9 +1,9 @@
-# jupyterlab_kernel_terminal_workspace_culler_extension
+# jupyterlab_resource_culler_extension
 
-[![GitHub Actions](https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension/actions/workflows/build.yml/badge.svg)](https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension/actions/workflows/build.yml)
-[![npm version](https://img.shields.io/npm/v/@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension.svg)](https://www.npmjs.com/package/@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension)
-[![PyPI version](https://img.shields.io/pypi/v/jupyterlab-kernel-terminal-workspace-culler-extension.svg)](https://pypi.org/project/jupyterlab-kernel-terminal-workspace-culler-extension/)
-[![Total PyPI downloads](https://static.pepy.tech/badge/jupyterlab-kernel-terminal-workspace-culler-extension)](https://pepy.tech/project/jupyterlab-kernel-terminal-workspace-culler-extension)
+[![GitHub Actions](https://github.com/stellarshenson/jupyterlab_resource_culler_extension/actions/workflows/build.yml/badge.svg)](https://github.com/stellarshenson/jupyterlab_resource_culler_extension/actions/workflows/build.yml)
+[![npm version](https://img.shields.io/npm/v/@stellarshenson/jupyterlab-resource-culler-extension.svg)](https://www.npmjs.com/package/@stellarshenson/jupyterlab-resource-culler-extension)
+[![PyPI version](https://img.shields.io/pypi/v/jupyterlab-resource-culler-extension.svg)](https://pypi.org/project/jupyterlab-resource-culler-extension/)
+[![Total PyPI downloads](https://static.pepy.tech/badge/jupyterlab-resource-culler-extension)](https://pepy.tech/project/jupyterlab-resource-culler-extension)
 [![JupyterLab 4](https://img.shields.io/badge/JupyterLab-4-orange.svg)](https://jupyterlab.readthedocs.io/en/stable/)
 [![Brought To You By KOLOMOLO](https://img.shields.io/badge/Brought%20To%20You%20By-KOLOMOLO-00ffff?style=flat)](https://kolomolo.com)
 [![Donate PayPal](https://img.shields.io/badge/Donate-PayPal-blue?style=flat)](https://www.paypal.com/donate/?hosted_button_id=B4KPBJDLLXTSA)
@@ -52,7 +52,7 @@ Automatically cull idle kernels, terminals, and workspaces after configurable ti
 Requires JupyterLab 4.6.0 or higher.
 
 ```bash
-pip install jupyterlab-kernel-terminal-workspace-culler-extension
+pip install jupyterlab-resource-culler-extension
 ```
 
 ## Configuration
@@ -66,13 +66,13 @@ Culling actions are logged at INFO level with `[Culler]` prefix:
 ```
 [Culler] CULLING KERNEL abc123 - idle 65.2 minutes (threshold: 60)
 [Culler] Kernel abc123 culled successfully
-[Culler] CULLING TERMINAL 3 - claude, projects/graphs - idle 61.2 min
+[Culler] CULLING TERMINAL 3 - claude --resume, projects/graphs - idle 61.2 min
 [Culler] Terminal 3 culled successfully
 ```
 
-The terminal line names the foreground process of the pty and its working directory (Linux only). The working directory is shown relative to the server root folder (`ServerApp.root_dir`), as `.` at the root, and as an absolute path outside it. A terminal with no live process keeps the earlier form without them: `[Culler] CULLING TERMINAL 1 - idle 62.1 minutes (threshold: 60)`.
+The terminal line names the foreground command line of the pty and its working directory (Linux only). The command line is the executable and all its arguments as executed. The working directory is shown relative to the server root folder (`ServerApp.root_dir`), as `.` at the root, and as an absolute path outside it. Control characters (`U+0000` to `U+001F`) in the command line and working directory display as spaces in the log, the cull result and the toast. A terminal with no live process keeps the earlier form without them: `[Culler] CULLING TERMINAL 1 - idle 62.1 minutes (threshold: 60)`.
 
-The toast for each culled terminal shows the same facts: `Terminal 3 culled after 61 min idle`, then `claude - projects/graphs`. Idle time below 120 minutes shows minutes, from 120 hours, from 1440 days. A path too long for the toast is elided in the middle so the leaf directory stays visible; the server log shows the path without elision. A cull of more than three terminals shows three toasts and one line counting the rest.
+The toast for each culled terminal shows the same facts: `Terminal 3 culled after 61 min idle`, then `Process: claude --resume` with the command line in bold, then, when known, the working directory in a smaller font with no label (`<span style="font-size: 0.85em">projects/graphs</span>`). A terminal with no live process shows the title alone. Idle time below 120 minutes shows minutes, from 120 hours, from 1440 days. The toast is capped at 140 visible characters, HTML markup not counted. Each detail line also fits the rendered width of the notifications toast in the JupyterLab UI font: the process line, including `Process: `, truncates from the right with an ellipsis to the widest prefix that fits, and the path line is measured in its smaller 0.85em font and truncates from the left with a leading ellipsis to the longest suffix that fits so the leaf directory stays visible. When the title and both lines would exceed the 140-character cap, the path line shortens first, then the command line. Neither line wraps. When the toast stylesheet or canvas is unavailable, the width budget falls back to a conservative em-based estimate. The server log shows the command line and path without elision. A cull of more than three terminals shows three toasts and one line counting the rest.
 
 Run JupyterLab with `--log-level=INFO` to see culling activity.
 
@@ -121,31 +121,31 @@ The extension includes a command-line tool for listing and culling resources fro
 
 ```bash
 # Show help
-jupyterlab_kernel_terminal_workspace_culler
+jupyterlab_resource_culler
 
 # List all resources and their idle times
-jupyterlab_kernel_terminal_workspace_culler list
+jupyterlab_resource_culler list
 
 # List as JSON
-jupyterlab_kernel_terminal_workspace_culler list --json
+jupyterlab_resource_culler list --json
 
 # Show what would be culled (dry run)
-jupyterlab_kernel_terminal_workspace_culler cull --dry-run
+jupyterlab_resource_culler cull --dry-run
 
 # Cull idle resources
-jupyterlab_kernel_terminal_workspace_culler cull
+jupyterlab_resource_culler cull
 
 # Cull and output as JSON
-jupyterlab_kernel_terminal_workspace_culler cull --json
+jupyterlab_resource_culler cull --json
 
 # Custom timeouts (minutes)
-jupyterlab_kernel_terminal_workspace_culler cull --kernel-timeout 30 --terminal-timeout 120
+jupyterlab_resource_culler cull --kernel-timeout 30 --terminal-timeout 120
 
 # Cull workspaces idle > 1 minute (default is 7 days)
-jupyterlab_kernel_terminal_workspace_culler cull --workspace-timeout 1
+jupyterlab_resource_culler cull --workspace-timeout 1
 
 # Also cull terminals with an open browser tab or a workspace reference (default: skip them)
-jupyterlab_kernel_terminal_workspace_culler cull --include-connected
+jupyterlab_resource_culler cull --include-connected
 ```
 
 By default `cull` skips terminals with an open browser tab or a workspace reference; unlike the extension, it does not apply the terminal maximum idle. Pass `--include-connected` to cull them anyway. A terminal is printed as `culled` only when the server removed it; one that is still registered afterwards is printed as `failed`. `list` marks the workspaces the server never culls as `(protected)`.
@@ -157,18 +157,18 @@ The CLI auto-discovers running Jupyter servers. You can also set environment var
 
 ### Agent skill
 
-The package ships a skill that tells an AI assistant how to use the CLI: `.agents/skills/jupyterlab-kernel-terminal-workspace-culler-extension/SKILL.md`. `pip install` copies it to `<sys.prefix>/share/jupyter/agents/skills/`, a directory no assistant reads, so link it once.
+The package ships a skill that tells an AI assistant how to use the CLI: `.agents/skills/jupyterlab-resource-culler-extension/SKILL.md`. `pip install` copies it to `<sys.prefix>/share/jupyter/agents/skills/`, a directory no assistant reads, so link it once.
 
 ```bash
 # After pip install, with the Python that runs JupyterLab
-mkdir -p ~/.agents/skills && ln -s "$(python -c 'import sys; print(sys.prefix)')/share/jupyter/agents/skills/jupyterlab-kernel-terminal-workspace-culler-extension" ~/.agents/skills/jupyterlab-kernel-terminal-workspace-culler-extension
+mkdir -p ~/.agents/skills && ln -s "$(python -c 'import sys; print(sys.prefix)')/share/jupyter/agents/skills/jupyterlab-resource-culler-extension" ~/.agents/skills/jupyterlab-resource-culler-extension
 
 # From a clone of this repository
-ln -s "$PWD/.agents/skills/jupyterlab-kernel-terminal-workspace-culler-extension" ~/.claude/skills/jupyterlab-kernel-terminal-workspace-culler-extension
+ln -s "$PWD/.agents/skills/jupyterlab-resource-culler-extension" ~/.claude/skills/jupyterlab-resource-culler-extension
 ```
 
 ## Uninstall
 
 ```bash
-pip uninstall jupyterlab-kernel-terminal-workspace-culler-extension
+pip uninstall jupyterlab-resource-culler-extension
 ```

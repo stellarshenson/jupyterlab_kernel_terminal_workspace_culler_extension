@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+import shlex
 import signal
 import time
 from datetime import timedelta
@@ -18,7 +19,7 @@ import pytest
 from jupyter_server._tz import utcnow
 from jupyterlab_server.workspaces_handler import WORKSPACE_EXTENSION, slugify
 
-from jupyterlab_kernel_terminal_workspace_culler_extension import cli, routes
+from jupyterlab_resource_culler_extension import cli, routes
 
 EIGHT_DAYS = timedelta(days=8)
 TWO_HOURS = timedelta(hours=2)
@@ -40,7 +41,7 @@ def jp_server_config(workspaces_dir):
         "ServerApp": {
             "jpserver_extensions": {
                 "jupyter_server_terminals": True,
-                "jupyterlab_kernel_terminal_workspace_culler_extension": True,
+                "jupyterlab_resource_culler_extension": True,
             },
             "terminado_settings": {"shell_command": ["/bin/bash", "--norc", "--noprofile"]},
         }
@@ -87,6 +88,23 @@ async def _new_terminal(jp_fetch, terminal_manager):
     return name, term
 
 
+async def _start_foreground(jp_fetch, terminal_manager, command, comm):
+    """Start a terminal, run ``command`` via exec and wait for ``comm`` so
+    /proc/<pid> describes the running command."""
+    name, term = await _new_terminal(jp_fetch, terminal_manager)
+    term.ptyproc.write(f"{command}\n")
+
+    def foreground_is_running():
+        try:
+            with open(f"/proc/{term.ptyproc.pid}/comm") as proc_comm:
+                return proc_comm.read().strip() == comm
+        except OSError:
+            return False
+
+    await _wait_for(foreground_is_running)
+    return name, term
+
+
 async def _idle(term, age):
     """Move the terminal's last activity ``age`` into the past, once it is quiet."""
     await asyncio.sleep(0.3)
@@ -100,7 +118,7 @@ def _culler():
 async def _send_settings(jp_fetch):
     """What the frontend does when a page loads: POST the user's settings."""
     await jp_fetch(
-        "jupyterlab-kernel-terminal-workspace-culler-extension",
+        "jupyterlab-resource-culler-extension",
         "settings",
         method="POST",
         body="{}",
@@ -109,6 +127,19 @@ async def _send_settings(jp_fetch):
 
 def _terminal_manager(jp_serverapp):
     return jp_serverapp.web_app.settings["terminal_manager"]
+
+
+async def _cull_with_logs(jp_serverapp):
+    """Run one full cull pass and return its captured server log messages."""
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    jp_serverapp.log.addHandler(handler)
+    try:
+        await _culler()._cull_idle_resources()
+    finally:
+        jp_serverapp.log.removeHandler(handler)
+    return [record.getMessage() for record in records]
 
 
 async def test_named_workspaces_culled_default_kept(jp_fetch, workspaces_dir):
@@ -173,45 +204,29 @@ async def test_maximum_idle_ends_open_referenced_terminal(
 async def test_culled_terminal_names_process_and_cwd(
     jp_fetch, jp_serverapp, workspaces_dir
 ):
-    """ACC-TERM-43: the cull message names the foreground process and its cwd.
+    """ACC-TERM-44/51: the cull message names the foreground command line and
+    its cwd.
 
     The named process is the pty's foreground process group leader, so a
-    command started from the shell is named rather than the shell itself.
+    command started from the shell is shown with its arguments rather than as
+    the shell itself.
     """
     terminal_manager = _terminal_manager(jp_serverapp)
-    name, term = await _new_terminal(jp_fetch, terminal_manager)
-
-    # exec replaces the shell in place: the pty's foreground process group
-    # leader is then the command, with the cwd the shell had changed to
-    term.ptyproc.write("cd /tmp && exec sleep 600\n")
-
-    def foreground_is_sleep():
-        try:
-            with open(f"/proc/{term.ptyproc.pid}/comm") as comm:
-                return comm.read().strip() == "sleep"
-        except OSError:
-            return False
-
-    await _wait_for(foreground_is_sleep)
+    name, term = await _start_foreground(
+        jp_fetch, terminal_manager, "cd /tmp && exec sleep 600", "sleep"
+    )
     await _idle(term, TWO_HOURS)
     await _send_settings(jp_fetch)
 
-    records = []
-    handler = logging.Handler()
-    handler.emit = records.append
-    jp_serverapp.log.addHandler(handler)
-    try:
-        await _culler()._cull_idle_resources()
-    finally:
-        jp_serverapp.log.removeHandler(handler)
+    messages = await _cull_with_logs(jp_serverapp)
 
     details = _culler().get_last_cull_result()["terminal_details"]
     assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
-        (name, "sleep", "/tmp")
+        (name, "sleep 600", "/tmp")
     ]
     assert any(
-        f"[Culler] CULLING TERMINAL {name} - sleep, /tmp - idle" in r.getMessage()
-        for r in records
+        f"[Culler] CULLING TERMINAL {name} - sleep 600, /tmp - idle" in message
+        for message in messages
     )
 
 
@@ -222,38 +237,161 @@ async def test_culled_terminal_cwd_relative_to_server_root(
     sub = os.path.join(jp_serverapp.root_dir, "private", "graphs")
     os.makedirs(sub)
     terminal_manager = _terminal_manager(jp_serverapp)
-    name, term = await _new_terminal(jp_fetch, terminal_manager)
-    term.ptyproc.write(f"cd {sub} && exec sleep 600\n")
-
-    def foreground_is_sleep():
-        try:
-            with open(f"/proc/{term.ptyproc.pid}/comm") as comm:
-                return comm.read().strip() == "sleep"
-        except OSError:
-            return False
-
-    await _wait_for(foreground_is_sleep)
+    name, term = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        f"cd {shlex.quote(sub)} && exec sleep 600",
+        "sleep",
+    )
     await _idle(term, TWO_HOURS)
     await _send_settings(jp_fetch)
 
-    records = []
-    handler = logging.Handler()
-    handler.emit = records.append
-    jp_serverapp.log.addHandler(handler)
-    try:
-        await _culler()._cull_idle_resources()
-    finally:
-        jp_serverapp.log.removeHandler(handler)
+    messages = await _cull_with_logs(jp_serverapp)
 
     details = _culler().get_last_cull_result()["terminal_details"]
     assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
-        (name, "sleep", "private/graphs")
+        (name, "sleep 600", "private/graphs")
     ]
     assert any(
-        f"[Culler] CULLING TERMINAL {name} - sleep, private/graphs - idle"
-        in r.getMessage()
-        for r in records
+        f"[Culler] CULLING TERMINAL {name} - sleep 600, private/graphs - idle"
+        in message
+        for message in messages
     )
+
+
+async def test_culled_terminal_shows_full_command_line_with_arguments(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """ACC-TERM-44/51: a command with several arguments is named in full."""
+    terminal_manager = _terminal_manager(jp_serverapp)
+    name, term = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        "cd /tmp && exec tail -f /dev/null",
+        "tail",
+    )
+    await _idle(term, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    messages = await _cull_with_logs(jp_serverapp)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
+        (name, "tail -f /dev/null", "/tmp")
+    ]
+    assert any(
+        f"[Culler] CULLING TERMINAL {name} - tail -f /dev/null, /tmp - idle"
+        in message
+        for message in messages
+    )
+
+
+async def test_culled_terminal_in_server_root_shows_dot_cwd(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """ACC-TERM-50: a terminal whose cwd is the server root shows cwd '.'."""
+    root = jp_serverapp.root_dir
+    terminal_manager = _terminal_manager(jp_serverapp)
+    name, term = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        f"cd {shlex.quote(root)} && exec sleep 600",
+        "sleep",
+    )
+    await _idle(term, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    messages = await _cull_with_logs(jp_serverapp)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
+        (name, "sleep 600", ".")
+    ]
+    assert any(
+        f"[Culler] CULLING TERMINAL {name} - sleep 600, . - idle" in message
+        for message in messages
+    )
+
+
+async def test_one_pass_records_each_terminals_command_and_cwd(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """ACC-TERM-51: a pass culling two terminals in different directories
+    records each command line and cwd in terminal_details and the log."""
+    sub = os.path.join(jp_serverapp.root_dir, "private", "graphs")
+    os.makedirs(sub)
+    terminal_manager = _terminal_manager(jp_serverapp)
+    in_root_name, in_root = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        f"cd {shlex.quote(sub)} && exec sleep 600",
+        "sleep",
+    )
+    in_tmp_name, in_tmp = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        "cd /tmp && exec tail -f /dev/null",
+        "tail",
+    )
+    await _idle(in_root, TWO_HOURS)
+    await _idle(in_tmp, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    messages = await _cull_with_logs(jp_serverapp)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    by_name = {d["name"]: (d["process"], d["cwd"]) for d in details}
+    assert by_name == {
+        in_root_name: ("sleep 600", "private/graphs"),
+        in_tmp_name: ("tail -f /dev/null", "/tmp"),
+    }
+    assert any(
+        f"[Culler] CULLING TERMINAL {in_root_name} - sleep 600, private/graphs - idle"
+        in message
+        for message in messages
+    )
+    assert any(
+        f"[Culler] CULLING TERMINAL {in_tmp_name} - tail -f /dev/null, /tmp - idle"
+        in message
+        for message in messages
+    )
+    assert in_root_name not in terminal_manager.terminals
+    assert in_tmp_name not in terminal_manager.terminals
+
+
+async def test_culled_terminal_control_characters_stay_on_one_log_line(
+    jp_fetch, jp_serverapp, workspaces_dir
+):
+    """A newline in the foreground argv becomes a space in terminal_details
+    and the CULLING TERMINAL log record, so the record is one physical line."""
+    terminal_manager = _terminal_manager(jp_serverapp)
+    name, term = await _start_foreground(
+        jp_fetch,
+        terminal_manager,
+        "cd /tmp && exec python3 -c 'import time; time.sleep(600)' "
+        "$'alpha\\nbeta'",
+        "python3",
+    )
+    await _idle(term, TWO_HOURS)
+    await _send_settings(jp_fetch)
+
+    messages = await _cull_with_logs(jp_serverapp)
+
+    details = _culler().get_last_cull_result()["terminal_details"]
+    assert [(d["name"], d["process"], d["cwd"]) for d in details] == [
+        (name, "python3 -c import time; time.sleep(600) alpha beta", "/tmp")
+    ]
+    record = next(
+        message
+        for message in messages
+        if message.startswith(f"[Culler] CULLING TERMINAL {name} - ")
+    )
+    assert record.startswith(
+        "[Culler] CULLING TERMINAL "
+        f"{name} - {details[0]['process']}, {details[0]['cwd']} - idle "
+    )
+    assert len(record.splitlines()) == 1
+    assert all(ord(ch) >= 0x20 for ch in record)
 
 
 async def test_cli_reports_defunct_terminal_removed(

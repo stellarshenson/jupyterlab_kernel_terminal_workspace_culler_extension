@@ -32,8 +32,8 @@ JupyterLab extension to automatically cull idle kernels, terminals, and workspac
 
 **Package Names**:
 
-- npm: `@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension`
-- PyPI: `jupyterlab-kernel-terminal-workspace-culler-extension`
+- npm: `@stellarshenson/jupyterlab-resource-culler-extension`
+- PyPI: `jupyterlab-resource-culler-extension`
 
 ## Strengthened Rules
 

@@ -1,7 +1,7 @@
 {
-  "name": "@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension-ui-tests",
+  "name": "@stellarshenson/jupyterlab-resource-culler-extension-ui-tests",
   "version": "1.0.0",
-  "description": "JupyterLab @stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension Integration Tests",
+  "description": "JupyterLab @stellarshenson/jupyterlab-resource-culler-extension Integration Tests",
   "private": true,
   "scripts": {
     "start": "jupyter lab --config jupyter_server_test_config.py",

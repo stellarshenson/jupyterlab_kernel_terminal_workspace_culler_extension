@@ -1,4 +1,4 @@
-"""CLI for jupyterlab_kernel_terminal_workspace_culler_extension."""
+"""CLI for jupyterlab_resource_culler_extension."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ import requests
 # Next step printed with every "culler extension unavailable" error
 EXTENSION_HINT = (
     "Run `jupyter server extension list` on the server: "
-    "jupyterlab_kernel_terminal_workspace_culler_extension must be enabled."
+    "jupyterlab_resource_culler_extension must be enabled."
 )
 
 
@@ -179,7 +179,7 @@ class JupyterClient:
         """
         try:
             workspaces = self._get(
-                "jupyterlab-kernel-terminal-workspace-culler-extension/workspaces"
+                "jupyterlab-resource-culler-extension/workspaces"
             )
             result = []
             for w in workspaces:
@@ -208,7 +208,7 @@ class JupyterClient:
         try:
             url = urljoin(
                 self.server_url,
-                "jupyterlab-kernel-terminal-workspace-culler-extension/cull-terminal",
+                "jupyterlab-resource-culler-extension/cull-terminal",
             )
             response = requests.post(
                 url, headers=self.headers, json={"name": name}, timeout=30
@@ -221,7 +221,7 @@ class JupyterClient:
     def get_culler_status(self) -> dict | None:
         """Get culler status and settings from the extension."""
         try:
-            return self._get("jupyterlab-kernel-terminal-workspace-culler-extension/status")
+            return self._get("jupyterlab-resource-culler-extension/status")
         except Exception:
             return None
 
@@ -233,7 +233,7 @@ class JupyterClient:
         silently remove the open-tab protection and cull connected terminals.
         """
         try:
-            return self._get("jupyterlab-kernel-terminal-workspace-culler-extension/terminals-connection")
+            return self._get("jupyterlab-resource-culler-extension/terminals-connection")
         except Exception:
             return None
 
@@ -246,7 +246,7 @@ class JupyterClient:
         try:
             url = urljoin(
                 self.server_url,
-                "jupyterlab-kernel-terminal-workspace-culler-extension/cull-workspaces",
+                "jupyterlab-resource-culler-extension/cull-workspaces",
             )
             response = requests.post(
                 url,
@@ -454,7 +454,7 @@ def cmd_cull(client: JupyterClient, args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Main entry point for CLI."""
     parser = argparse.ArgumentParser(
-        prog="jupyterlab_kernel_terminal_workspace_culler",
+        prog="jupyterlab_resource_culler",
         description="List and cull idle Jupyter kernels, terminals, and workspaces.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""

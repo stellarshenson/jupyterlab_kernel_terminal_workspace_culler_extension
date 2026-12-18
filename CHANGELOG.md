@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.42] - 2026-12-18
+
+### Added
+
+- Terminal cull toast shows the foreground command line in full as executed: `Process: **<command line>**` on its own line in bold, with the working directory below in a smaller unlabelled `<span style="font-size: 0.85em">` path line, relative to the notebook root inside the workspace and absolute outside it
+- Real notifications 1.3.9 Playwright functional test renders the toasts and asserts the bold Process line, the 0.85em path span, one line per detail line, right and left ellipsis truncation, the leaf path kept and the 140-visible-character cap
+
+### Changed
+
+- The extension is renamed `jupyterlab_resource_culler_extension` across the Python module and distribution, npm `@stellarshenson/jupyterlab-resource-culler-extension`, plugin and settings id, API namespace `jupyterlab-resource-culler-extension`, CLI `jupyterlab_resource_culler`, shipped agent skill, GitHub repository, workspace submodule and docs; the journal and defect history keep the old name
+- Each toast detail line fits the toast's rendered width in the JupyterLab UI font: the Process line truncates from the right, the path line from the left; the path line shortens first under the 140-visible-character cap; a conservative em estimate covers missing toast CSS or canvas
+- The shipped agent skill is terse per the jupyterlab-extension CLI skill recipe: under 20 lines, points at `jupyterlab_resource_culler --help` and `<command> --help`, and lists only the rules the help cannot enforce
+
+### Fixed
+
+- C0 control characters in the foreground command line or cwd become spaces at the server origin, so the CULLING TERMINAL log line stays one physical record and matches terminal_details
+- Width fitting emits the ellipsis when the glyph it replaces is wider than it, and the fallback width estimates cover wide ASCII, CJK and emoji glyphs so a detail line cannot wrap
+- The UI-test server enables the working-tree extension under its new name, and the snapshot-update workflow and ui-tests README install the notifications prerequisite the toast test needs
+
 ## [1.0.41] - 2026-12-11
 
 ### Fixed
@@ -38,7 +57,7 @@
 
 ### Added
 
-- Agent skill for the CLI in `.agents/skills/jupyterlab-kernel-terminal-workspace-culler-extension/SKILL.md`; the wheel installs it to `share/jupyter/agents/skills/`, and the README gives the two commands that link it for an AI assistant
+- Agent skill for the CLI in `.agents/skills/jupyterlab-resource-culler-extension/SKILL.md`; the wheel installs it to `share/jupyter/agents/skills/`, and the README gives the two commands that link it for an AI assistant
 
 ### Changed
 
@@ -146,7 +165,7 @@
 ### Fixed
 
 - Serve the installed labextension in Galata when no working-tree build exists
-- Take the scoped @stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension npm name
+- Take the scoped @stellarshenson/jupyterlab-resource-culler-extension npm name
 
 ## 1.0.2
 

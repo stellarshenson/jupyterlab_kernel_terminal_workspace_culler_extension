@@ -8,12 +8,12 @@ has_ai_rules: false
 has_binder: false
 has_settings: true
 kind: frontend-and-server
-labextension_name: '@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension'
+labextension_name: '@stellarshenson/jupyterlab-resource-culler-extension'
 project_short_description: Jupyterlab extension to kill unused kernels, terminals
     and workspaces. User can configure the idle time (minutes) after which the resource
     will be released automatically. This helps with the locked memory, insane number
     of terminals opened etc.
-python_name: jupyterlab_kernel_terminal_workspace_culler_extension
-repository: https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension
+python_name: jupyterlab_resource_culler_extension
+repository: https://github.com/stellarshenson/jupyterlab_resource_culler_extension
 test: true
 

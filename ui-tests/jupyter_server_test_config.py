@@ -13,6 +13,8 @@ import jupyterlab.galata
 from jupyterlab.galata import configure_jupyter_server
 
 configure_jupyter_server(c)
+# Load the working-tree server extension from PYTHONPATH (see playwright.config.js).
+c.ServerApp.jpserver_extensions.update({"jupyterlab_resource_culler_extension": True})
 
 # Match the port playwright.config.js waits on. `or`, not a get() default: an
 # exported-but-empty JUPYTER_TEST_PORT would otherwise make int("") raise.
@@ -23,8 +25,8 @@ c.ServerApp.port = int(os.environ.get("JUPYTER_TEST_PORT") or "8888")
 # and every other installed labextension would load into the test page too.
 # Federated extensions are looked up by directory name, so the build is copied
 # into a directory named after the package.
-_PACKAGE = "jupyterlab_kernel_terminal_workspace_culler_extension"
-_LABEXTENSION = "@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension"
+_PACKAGE = "jupyterlab_resource_culler_extension"
+_LABEXTENSION = "@stellarshenson/jupyterlab-resource-culler-extension"
 _BUILD = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), _PACKAGE, "labextension"
 )
@@ -33,6 +35,18 @@ if not os.path.isdir(_BUILD):
     _BUILD = os.path.join(sys.prefix, "share", "jupyter", "labextensions", _LABEXTENSION)
 _LABEXTENSIONS = tempfile.mkdtemp(prefix="culler-labextensions-")
 shutil.copytree(_BUILD, os.path.join(_LABEXTENSIONS, _LABEXTENSION))
+# The toast functional test needs the notifications renderer; copy only that
+# one installed extension beside our build and galata.
+_NOTIFICATIONS = "@stellarshenson/jupyterlab-notifications-extension"
+_NOTIFICATIONS_SRC = os.path.join(
+    sys.prefix, "share", "jupyter", "labextensions", _NOTIFICATIONS
+)
+if not os.path.isdir(_NOTIFICATIONS_SRC):
+    raise RuntimeError(
+        f"{_NOTIFICATIONS} is not installed at {_NOTIFICATIONS_SRC}; "
+        "install jupyterlab-notifications-extension>=1.2,<2"
+    )
+shutil.copytree(_NOTIFICATIONS_SRC, os.path.join(_LABEXTENSIONS, _NOTIFICATIONS))
 c.LabServerApp.labextensions_path = [
     _LABEXTENSIONS,
     os.path.dirname(os.path.abspath(jupyterlab.galata.__file__)),

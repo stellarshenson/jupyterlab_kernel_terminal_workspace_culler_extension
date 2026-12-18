@@ -32,6 +32,7 @@ jlpm build:prod
 2. Install test dependencies (needed only once):
 
 ```sh
+pip install "jupyterlab-notifications-extension>=1.2,<2"
 cd ./ui-tests
 jlpm install
 jlpm playwright install
@@ -71,6 +72,7 @@ jlpm build:prod
 2. Install test dependencies (needed only once):
 
 ```sh
+pip install "jupyterlab-notifications-extension>=1.2,<2"
 cd ./ui-tests
 jlpm install
 jlpm playwright install
@@ -107,6 +109,7 @@ jlpm build:prod
 2. Install test dependencies (needed only once):
 
 ```sh
+pip install "jupyterlab-notifications-extension>=1.2,<2"
 cd ./ui-tests
 jlpm install
 jlpm playwright install
@@ -145,6 +148,7 @@ jlpm build:prod
 2. Install test dependencies (needed only once):
 
 ```sh
+pip install "jupyterlab-notifications-extension>=1.2,<2"
 cd ./ui-tests
 jlpm install
 jlpm playwright install

@@ -148,16 +148,16 @@ Sometimes you want to see what's running and make culling decisions manually. Th
 
 ```bash
 # List all resources with idle times
-jupyterlab_kernel_terminal_workspace_culler list
+jupyterlab_resource_culler list
 
 # Preview what would be culled
-jupyterlab_kernel_terminal_workspace_culler cull --dry-run
+jupyterlab_resource_culler cull --dry-run
 
 # Actually cull idle resources
-jupyterlab_kernel_terminal_workspace_culler cull
+jupyterlab_resource_culler cull
 
 # Custom timeouts
-jupyterlab_kernel_terminal_workspace_culler cull --kernel-timeout 30
+jupyterlab_resource_culler cull --kernel-timeout 30
 ```
 
 The CLI auto-discovers running Jupyter servers and authenticates using available tokens. The `--json` flag outputs machine-readable data, useful for monitoring scripts.
@@ -165,7 +165,7 @@ The CLI auto-discovers running Jupyter servers and authenticates using available
 ## Installation
 
 ```bash
-pip install jupyterlab-kernel-terminal-workspace-culler-extension
+pip install jupyterlab-resource-culler-extension
 ```
 
 That's it. The extension activates automatically on the next JupyterLab start. Default settings work for most use cases.
@@ -182,4 +182,4 @@ The resource culler started because I was tired of manually cleaning up idle ker
 
 ---
 
-_[jupyterlab_kernel_terminal_workspace_culler_extension](https://github.com/stellarshenson/jupyterlab_kernel_terminal_workspace_culler_extension) is open source under MIT license. It's also part of the [stellars_jupyterlab_extensions](https://github.com/stellarshenson/stellars_jupyterlab_extensions) metapackage. Issues and contributions welcome._
+_[jupyterlab_resource_culler_extension](https://github.com/stellarshenson/jupyterlab_resource_culler_extension) is open source under MIT license. It's also part of the [stellars_jupyterlab_extensions](https://github.com/stellarshenson/stellars_jupyterlab_extensions) metapackage. Issues and contributions welcome._

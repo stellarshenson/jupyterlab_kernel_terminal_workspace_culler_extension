@@ -19,7 +19,7 @@ from jupyter_server.utils import JupyterServerAuthWarning
 # unauthenticated access.
 app = ServerApp(
     allow_unauthenticated_access=False,
-    jpserver_extensions={"jupyterlab_kernel_terminal_workspace_culler_extension": True},
+    jpserver_extensions={"jupyterlab_resource_culler_extension": True},
     # Fail loudly if the extension cannot be loaded at all, instead of silently
     # reporting that there is nothing to complain about.
     reraise_server_extension_failures=True,

@@ -7,7 +7,7 @@ except ImportError:
     import warnings
 
     warnings.warn(
-        "Importing 'jupyterlab_kernel_terminal_workspace_culler_extension' outside a proper installation."
+        "Importing 'jupyterlab_resource_culler_extension' outside a proper installation."
     )
     __version__ = "dev"
 
@@ -26,11 +26,11 @@ def get_culler() -> ResourceCuller | None:
 
 
 def _jupyter_labextension_paths():
-    return [{"src": "labextension", "dest": "@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension"}]
+    return [{"src": "labextension", "dest": "@stellarshenson/jupyterlab-resource-culler-extension"}]
 
 
 def _jupyter_server_extension_points():
-    return [{"module": "jupyterlab_kernel_terminal_workspace_culler_extension"}]
+    return [{"module": "jupyterlab_resource_culler_extension"}]
 
 
 def _load_jupyter_server_extension(server_app):
@@ -55,6 +55,6 @@ def _load_jupyter_server_extension(server_app):
     set_culler(_culler_instance)
     _culler_instance.start()
 
-    name = "jupyterlab_kernel_terminal_workspace_culler_extension"
+    name = "jupyterlab_resource_culler_extension"
     server_app.log.info(f"Registered {name} server extension")
     server_app.log.info("[Culler] Resource culler initialized and started")

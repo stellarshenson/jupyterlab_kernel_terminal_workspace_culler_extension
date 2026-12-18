@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from jupyterlab_kernel_terminal_workspace_culler_extension.culler import ResourceCuller
+from jupyterlab_resource_culler_extension.culler import ResourceCuller
 
 
 @pytest.fixture
@@ -305,8 +305,9 @@ def _pty_with_clients(n_clients: int, alive: bool = False) -> MagicMock:
 
 
 class TestTerminalCullMessage:
-    """ACC-TERM-43: the cull message names the terminal, the foreground
-    process and its cwd; a terminal with no live process shows the title alone."""
+    """ACC-TERM-43..51: the cull message names the terminal, the foreground
+    command line and its cwd; a terminal with no live process shows the title
+    alone."""
 
     @pytest.mark.asyncio
     async def test_cull_result_terminal_details_names_process_and_cwd(
@@ -319,7 +320,7 @@ class TestTerminalCullMessage:
         monkeypatch.setattr(
             culler,
             "_terminal_process_info",
-            lambda mgr, name: ("claude", "/home/lab/ws/graphs"),
+            lambda mgr, name: ("claude --resume", "/home/lab/ws/graphs"),
         )
 
         with caplog.at_level(logging.INFO):
@@ -330,12 +331,12 @@ class TestTerminalCullMessage:
             {
                 "name": "3",
                 "idle_minutes": 120.0,
-                "process": "claude",
+                "process": "claude --resume",
                 "cwd": "/home/lab/ws/graphs",
             }
         ]
         assert (
-            "[Culler] CULLING TERMINAL 3 - claude, /home/lab/ws/graphs - "
+            "[Culler] CULLING TERMINAL 3 - claude --resume, /home/lab/ws/graphs - "
             "idle 120.0 min"
         ) in caplog.text
 
@@ -364,11 +365,17 @@ class TestTerminalCullMessage:
         ]
 
     def test_terminal_process_info_guards(self, culler, mock_server_app, monkeypatch):
-        """A mock pty, a non-tty fd and a pty without a foreground group all
-        degrade to no detail instead of raising."""
+        """A mock pty, a closed pty fd, a non-tty fd and a pty without a
+        foreground group all degrade to no detail instead of raising."""
         mock_server_app.terminal_manager.terminals = {"1": _pty_with_clients(0)}
 
         # ptyproc.fd is a MagicMock, not an int
+        assert culler._terminal_process_info(
+            mock_server_app.terminal_manager, "1"
+        ) == (None, None)
+
+        # a closed pty reports fd -1
+        mock_server_app.terminal_manager.terminals["1"].ptyproc.fd = -1
         assert culler._terminal_process_info(
             mock_server_app.terminal_manager, "1"
         ) == (None, None)
@@ -381,38 +388,164 @@ class TestTerminalCullMessage:
             mock_server_app.terminal_manager, "1"
         ) == (None, None)
 
-        monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=0))
-        assert culler._terminal_process_info(
-            mock_server_app.terminal_manager, "1"
-        ) == (None, None)
+        for pgid in (0, -1):
+            monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=pgid))
+            assert culler._terminal_process_info(
+                mock_server_app.terminal_manager, "1"
+            ) == (None, None)
 
+    @staticmethod
+    def _mock_proc_files(monkeypatch, pgid, cmdline, comm):
+        """Patch the two /proc reads for ``pgid``.
+
+        ``cmdline`` is the bytes returned by read_bytes (or an exception to
+        raise); ``comm`` is the str returned by read_text (or an exception).
+        """
+
+        def read_bytes(path):
+            assert str(path) == f"/proc/{pgid}/cmdline", path
+            if isinstance(cmdline, BaseException):
+                raise cmdline
+            return cmdline
+
+        def read_text(path, *args, **kwargs):
+            assert str(path) == f"/proc/{pgid}/comm", path
+            if isinstance(comm, BaseException):
+                raise comm
+            return comm
+
+        monkeypatch.setattr(Path, "read_bytes", read_bytes)
+        monkeypatch.setattr(Path, "read_text", read_text)
+
+    @staticmethod
+    def _foreground_info(
+        culler, mock_server_app, monkeypatch, cmdline, comm, cwd=None
+    ):
+        """The real _terminal_process_info for a pty whose foreground process
+        reads ``cmdline`` and ``comm`` and runs in ``cwd`` (``None``: unknown)."""
+        mock_server_app.terminal_manager.terminals = {"1": _pty_with_clients(0)}
+        mock_server_app.terminal_manager.terminals["1"].ptyproc.fd = 7
         monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=42))
-        monkeypatch.setattr(
-            Path,
-            "read_text",
-            MagicMock(
-                side_effect=UnicodeDecodeError(
-                    "utf-8", b"\xff", 0, 1, "invalid start byte"
-                )
+        TestTerminalCullMessage._mock_proc_files(monkeypatch, 42, cmdline, comm)
+        readlink = os.readlink  # os.path.realpath may call it for the root
+
+        def fake_readlink(path):
+            if path == "/proc/42/cwd":
+                if cwd is None:
+                    raise OSError("no cwd")
+                return cwd
+            return readlink(path)
+
+        monkeypatch.setattr(os, "readlink", fake_readlink)
+        return culler._terminal_process_info(mock_server_app.terminal_manager, "1")
+
+    def test_cmdline_arguments_joined_with_spaces(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        assert self._foreground_info(
+            culler,
+            mock_server_app,
+            monkeypatch,
+            b"python\0-m\0pip\0install\0",
+            "python\n",
+        ) == ("python -m pip install", None)
+
+    @pytest.mark.parametrize(
+        "control",
+        ["\n", "\r", "\x1b", "\t"],
+        ids=["newline", "cr", "esc", "tab"],
+    )
+    def test_control_characters_in_cmdline_arguments_become_spaces(
+        self, culler, mock_server_app, monkeypatch, control
+    ):
+        """Control characters in argv become spaces at the origin so the log
+        line, cull result and toast agree."""
+        assert self._foreground_info(
+            culler,
+            mock_server_app,
+            monkeypatch,
+            f"python\0-c\0pass{control}arg\0".encode(),
+            "python\n",
+        ) == ("python -c pass arg", None)
+
+    def test_control_characters_in_comm_become_spaces(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        assert self._foreground_info(
+            culler, mock_server_app, monkeypatch, b"", "my\ncmd\n"
+        ) == ("my cmd", None)
+
+    def test_cmdline_with_trailing_nul_has_no_empty_argument(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        assert self._foreground_info(
+            culler,
+            mock_server_app,
+            monkeypatch,
+            b"tail\0-f\0/dev/null\0",
+            "tail\n",
+        ) == ("tail -f /dev/null", None)
+
+    def test_empty_cmdline_falls_back_to_comm(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        for cmdline in (b"", b"\0\0"):
+            assert self._foreground_info(
+                culler, mock_server_app, monkeypatch, cmdline, "claude\n"
+            ) == ("claude", None)
+
+    def test_cmdline_does_not_need_comm(
+        self, culler, mock_server_app, monkeypatch
+    ):
+        assert self._foreground_info(
+            culler,
+            mock_server_app,
+            monkeypatch,
+            b"claude\0--resume\0",
+            OSError("comm should not be read"),
+        ) == ("claude --resume", None)
+
+    @pytest.mark.parametrize(
+        "cmdline",
+        [
+            b"\xff\xfe\0",
+            OSError("unreadable cmdline"),
+        ],
+        ids=["undecodable", "oserror"],
+    )
+    def test_bad_cmdline_falls_back_to_comm(
+        self, culler, mock_server_app, monkeypatch, cmdline
+    ):
+        assert self._foreground_info(
+            culler, mock_server_app, monkeypatch, cmdline, "fallback\n"
+        ) == ("fallback", None)
+
+    @pytest.mark.parametrize(
+        "cmdline, comm",
+        [
+            (b"", OSError("unreadable comm")),
+            (
+                b"\xff\xfe\0",
+                UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
             ),
-        )
-        assert culler._terminal_process_info(
-            mock_server_app.terminal_manager, "1"
+            (b"", " \n"),
+        ],
+        ids=["comm-oserror", "comm-undecodable", "comm-empty"],
+    )
+    def test_comm_failure_returns_no_process(
+        self, culler, mock_server_app, monkeypatch, cmdline, comm
+    ):
+        assert self._foreground_info(
+            culler, mock_server_app, monkeypatch, cmdline, comm
         ) == (None, None)
 
     @staticmethod
     def _process_info_in(culler, mock_server_app, monkeypatch, cwd):
         """The real _terminal_process_info for a pty whose foreground process
         is ``claude`` running in ``cwd``."""
-        mock_server_app.terminal_manager.terminals = {"1": _pty_with_clients(0)}
-        mock_server_app.terminal_manager.terminals["1"].ptyproc.fd = 7
-        monkeypatch.setattr(os, "tcgetpgrp", MagicMock(return_value=42))
-        monkeypatch.setattr(Path, "read_text", MagicMock(return_value="claude\n"))
-        readlink = os.readlink  # os.path.realpath may call it for the root
-        monkeypatch.setattr(
-            os, "readlink", lambda p: cwd if p == "/proc/42/cwd" else readlink(p)
+        return TestTerminalCullMessage._foreground_info(
+            culler, mock_server_app, monkeypatch, b"claude\0", "claude\n", cwd=cwd
         )
-        return culler._terminal_process_info(mock_server_app.terminal_manager, "1")
 
     @pytest.mark.parametrize(
         "cwd, shown",
@@ -434,6 +567,29 @@ class TestTerminalCullMessage:
         assert self._process_info_in(
             culler, mock_server_app, monkeypatch, cwd.format(root=root)
         ) == ("claude", shown.format(root=root))
+
+    @pytest.mark.parametrize(
+        "cwd, shown",
+        [
+            ("{root}/dir\nname", "dir name"),
+            ("{root}/dir\rname", "dir name"),
+            ("{root}/dir\x1bname", "dir name"),
+            ("{root}/dir\tname", "dir name"),
+            ("/tmp/dir\nname", "/tmp/dir name"),
+        ],
+        ids=["newline", "cr", "esc", "tab", "absolute-newline"],
+    )
+    def test_control_characters_in_cwd_become_spaces(
+        self, culler, mock_server_app, monkeypatch, tmp_path, cwd, shown
+    ):
+        """Control characters in the cwd become spaces after the relative
+        conversion, so the path is still compared as the real path."""
+        root = tmp_path.resolve() / "root"
+        root.mkdir()
+        mock_server_app.root_dir = str(root)
+        assert self._process_info_in(
+            culler, mock_server_app, monkeypatch, cwd.format(root=root)
+        ) == ("claude", shown)
 
     def test_cwd_relative_to_symlinked_server_root(
         self, culler, mock_server_app, monkeypatch, tmp_path

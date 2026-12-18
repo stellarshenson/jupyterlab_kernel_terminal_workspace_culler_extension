@@ -3,7 +3,7 @@ node_modules
 **/lib
 **/package.json
 !/package.json
-jupyterlab_kernel_terminal_workspace_culler_extension
+jupyterlab_resource_culler_extension
 
 # tracked by pm-tools, not prettier - reflowing breaks the item schema
 docs/defects.md

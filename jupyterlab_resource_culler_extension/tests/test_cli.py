@@ -9,8 +9,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from jupyterlab_kernel_terminal_workspace_culler_extension import cli
-from jupyterlab_kernel_terminal_workspace_culler_extension.cli import (
+from jupyterlab_resource_culler_extension import cli
+from jupyterlab_resource_culler_extension.cli import (
     JupyterClient,
     cmd_cull,
     cmd_list,
@@ -117,7 +117,7 @@ class TestTerminateReportsRemoval:
             assert client.terminate_terminal("3") is True
 
         url = post.call_args.args[0]
-        assert url.endswith("jupyterlab-kernel-terminal-workspace-culler-extension/cull-terminal")
+        assert url.endswith("jupyterlab-resource-culler-extension/cull-terminal")
         assert post.call_args.kwargs["json"] == {"name": "3"}
 
     def test_terminal_still_registered_is_a_failure(self):
@@ -192,7 +192,7 @@ class TestHelpForAgents:
         text = self._help(capsys, command)
 
         assert "--json prints one object:" in text
-        assert f"jupyterlab_kernel_terminal_workspace_culler {command} --" in text.split("examples:")[1]
+        assert f"jupyterlab_resource_culler {command} --" in text.split("examples:")[1]
 
     def test_cull_says_it_cannot_be_undone(self, capsys):
         assert "cannot be undone" in self._help(capsys, "cull")

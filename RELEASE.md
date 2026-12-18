@@ -1,4 +1,4 @@
-# Making a new release of jupyterlab_kernel_terminal_workspace_culler_extension
+# Making a new release of jupyterlab_resource_culler_extension
 
 The extension can be published to `PyPI` and `npm` manually or using the [Jupyter Releaser](https://github.com/jupyter-server/jupyter_releaser).
 

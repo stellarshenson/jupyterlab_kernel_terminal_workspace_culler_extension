@@ -210,10 +210,10 @@ async function reportActiveTerminals(tracker: ITerminalTracker): Promise<void> {
 }
 
 /**
- * Initialization data for the @stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension extension.
+ * Initialization data for the @stellarshenson/jupyterlab-resource-culler-extension extension.
  */
 const plugin: JupyterFrontEndPlugin<void> = {
-  id: '@stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension:plugin',
+  id: '@stellarshenson/jupyterlab-resource-culler-extension:plugin',
   description:
     'JupyterLab extension to automatically cull idle kernels, terminals, and workspaces.',
   autoStart: true,
@@ -224,7 +224,7 @@ const plugin: JupyterFrontEndPlugin<void> = {
     terminalTracker: ITerminalTracker | null
   ) => {
     console.log(
-      'JupyterLab extension @stellarshenson/jupyterlab-kernel-terminal-workspace-culler-extension is activated!'
+      'JupyterLab extension @stellarshenson/jupyterlab-resource-culler-extension is activated!'
     );
 
     if (settingRegistry) {
