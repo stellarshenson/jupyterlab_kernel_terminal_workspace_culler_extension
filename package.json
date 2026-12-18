@@ -1,6 +1,6 @@
 {
     "name": "@stellarshenson/jupyterlab-resource-culler-extension",
-    "version": "1.0.42",
+    "version": "1.0.43",
     "description": "Jupyterlab extension to kill unused kernels, terminals and workspaces. User can configure the idle time (minutes) after which the resource will be released automatically. This helps with the locked memory, insane number of terminals opened etc.",
     "keywords": [
         "jupyter",
