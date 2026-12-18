@@ -8,7 +8,6 @@ import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { ITerminalTracker } from '@jupyterlab/terminal';
 
 import { requestAPI } from './request';
-import { terminalCullMessages } from './messages';
 
 // Store settings for notification check and intervals
 let showNotifications = true;
@@ -145,6 +144,7 @@ async function pollCullResults(app: JupyterFrontEnd): Promise<void> {
       if (lines.length > 1) {
         messages.push(lines.join('\n'));
       }
+      const { terminalCullMessages } = await import('./messages');
       messages.push(...(await terminalCullMessages(terminalDetails)));
 
       // Try to use jupyterlab-notifications-extension if available

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.44] - 2026-12-18
+
+### Fixed
+
+- `src/index.ts` loads the toast message helpers lazily inside `pollCullResults`, clearing the last `jupyter/prefer-lazy-imports` lint warning with no behavior change
+
 ## [1.0.43] - 2026-12-18
 
 ### Fixed
