@@ -439,18 +439,24 @@ the extension name across modules, packaging, API, CLI, agent skill and document
   - log: 2026-12-17T20:57:01Z @kj added
   - log: 2026-12-17T20:58:09Z @kj edited text "the old name and its dashed and spaced forms appear nowhere in tracked files outside `.agents/JOURNAL.md`" -> "the old name and its dashed and spaced forms appear nowhere in tracked files outside `.agents/JOURNAL.md` and the historical defect tracker"; test "git grep -i 'kernel[-_ ]terminal[-_ ]workspace[-_ ]culler' -- . ':!.agents/JOURNAL.md' prints nothing" -> "git grep -i 'kernel[-_ ]terminal[-_ ]workspace[-_ ]culler' -- . ':!.agents/JOURNAL.md' ':!docs/defects.md' prints nothing"
   - log: 2026-12-17T23:26:35Z @kj closed: verified
-- [ ] `ACC-NAME-58-REPO` **GitHub repository renamed** - HIGH; the GitHub repository is stellarshenson/jupyterlab_resource_culler_extension, the extension origin remote uses the new URL, and workspace .gitmodules and private/jupyterlab/README.md use the new name and URL
+- [x] `ACC-NAME-58-REPO` **GitHub repository renamed** - HIGH; the GitHub repository is stellarshenson/jupyterlab_resource_culler_extension, the extension origin remote uses the new URL, and workspace .gitmodules and private/jupyterlab/README.md use the new name and URL
+  - evidence: GitHub API answers stellarshenson/jupyterlab_resource_culler_extension; origin URL updated; workspace .gitmodules and private/jupyterlab/README.md name the new repo; old URL absent there
   - test: GitHub API lookup answers new name; git remote get-url origin; grep .gitmodules and ../README.md; no old repo URL outside journal and defect history
   - test-tags: MANUAL
   - log: 2026-12-18T08:16:21Z @kj added
-- [ ] `ACC-NAME-59-WORKSPACE` **Workspace submodule path and summary updated** - HIGH; workspace submodule lives at private/jupyterlab/jupyterlab_resource_culler_extension, .gitmodules and local submodule config name the new path and URL, the workspace summary links the new repository, and the gitlink records the released commit
+  - log: 2026-12-18T08:22:22Z @kj closed: verified
+- [x] `ACC-NAME-59-WORKSPACE` **Workspace submodule path and summary updated** - HIGH; workspace submodule lives at private/jupyterlab/jupyterlab_resource_culler_extension, .gitmodules and local submodule config name the new path and URL, the workspace summary links the new repository, and the gitlink records the released commit
+  - evidence: workspace commit 3e96f01 moves submodule to private/jupyterlab/jupyterlab_resource_culler_extension at f0dad95; .gitmodules and README updated; git submodule status names new path; old path absent
   - test: git -C /home/lab/workspace submodule status private/jupyterlab/jupyterlab_resource_culler_extension; new path exists, old path absent; workspace status on .gitmodules and private/jupyterlab/README.md
   - test-tags: MANUAL
   - log: 2026-12-18T08:16:21Z @kj added
-- [ ] `ACC-NAME-60-METAPACKAGE` **Metapackage uses and releases the renamed extension** - HIGH; stellars_jupyterlab_extensions depends on jupyterlab_resource_culler_extension, README and .claude/CLAUDE.md list the new name, CHANGELOG records the change, and 1.1.24 is published to PyPI and pushed
+  - log: 2026-12-18T08:22:22Z @kj closed: verified
+- [x] `ACC-NAME-60-METAPACKAGE` **Metapackage uses and releases the renamed extension** - HIGH; stellars_jupyterlab_extensions depends on jupyterlab_resource_culler_extension, README and .claude/CLAUDE.md list the new name, CHANGELOG records the change, and 1.1.24 is published to PyPI and pushed
+  - evidence: pyproject dependency, README and .claude/CLAUDE.md use jupyterlab_resource_culler_extension; changelog 1.1.24; pytest 10 passed; make publish uploaded stellars_jupyterlab_extensions 1.1.24 to PyPI; commit 03123f7 pushed
   - test: pytest in stellars_jupyterlab_extensions; grep the pyproject dependency and README link; twine output for 1.1.24; git log -1
   - test-tags: MANUAL
   - log: 2026-12-18T08:16:21Z @kj added
+  - log: 2026-12-18T08:22:22Z @kj closed: verified
 
 ## Shipped agent skill `SKILL`
 
